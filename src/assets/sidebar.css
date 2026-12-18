@@ -1,0 +1,407 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css');
+
+.sidebar {
+  width: 260px;
+  height: 100vh;
+  background: linear-gradient(180deg, #0f172a 0%, #1a2332 100%);
+  color: #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Inter', sans-serif;
+  border-right: 1px solid rgba(255, 255, 255, .06);
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* Hide scrollbar but keep functionality */
+.sidebar::-webkit-scrollbar {
+  width: 0px;
+  background: transparent;
+}
+
+.sidebar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+/* ── Logo Area ── */
+.logo-area {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 20px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  flex-shrink: 0;
+}
+
+.logo-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  flex-shrink: 0;
+}
+
+.logo-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.logo-text h2 {
+  color: white;
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.logo-text span {
+  color: #818cf8;
+}
+
+.logo-text p {
+  color: #94a3b8;
+  font-size: 0.6rem;
+  margin-top: 2px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* ── Navigation ── */
+.nav-links {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px 12px;
+}
+
+.nav-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+}
+
+.section-label {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(148, 163, 184, 0.4);
+  padding: 6px 10px 4px;
+  font-weight: 700;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: #cbd5e1;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-size: 0.85rem;
+  font-weight: 500;
+  background: transparent;
+  border: none;
+  width: 100%;
+  text-align: left;
+  position: relative;
+}
+
+.nav-item i:first-child {
+  width: 20px;
+  font-size: 0.95rem;
+  text-align: center;
+  flex-shrink: 0;
+  color: #64748b;
+  transition: color 0.15s;
+}
+
+.nav-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: white;
+}
+
+.nav-item:hover i:first-child {
+  color: #a5b4fc;
+}
+
+.nav-item.active {
+  background: rgba(79, 70, 229, 0.12);
+  color: white;
+}
+
+.nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 24px;
+  background: #4f46e5;
+  border-radius: 0 4px 4px 0;
+}
+
+.nav-item.active i:first-child {
+  color: #818cf8;
+}
+
+/* ── Nav Item Wrapper (for Teachers with Plus button) ── */
+.nav-item-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.nav-item-wrapper .nav-item {
+  flex: 1;
+  border-radius: 10px 0 0 10px;
+  padding-right: 4px;
+}
+
+.nav-plus-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 42px;
+  border-radius: 0 10px 10px 0;
+  background: transparent;
+  border: none;
+  color: #818cf8;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+  padding: 0 6px;
+}
+
+.nav-plus-btn i {
+  font-size: 0.75rem;
+  transition: transform 0.25s ease;
+}
+
+.nav-plus-btn i.rotated {
+  transform: rotate(45deg);
+}
+
+.nav-plus-btn:hover {
+  background: rgba(79, 70, 229, 0.15);
+}
+
+.nav-item-wrapper:hover .nav-plus-btn {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* ── Dropdown Menu ── */
+.dropdown-menu {
+  position: absolute;
+  top: 100%;
+  left: 8px;
+  right: 8px;
+  margin-top: 4px;
+  background: #1e293b;
+  border-radius: 10px;
+  padding: 6px 4px;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  z-index: 100;
+  animation: dropdownFade 0.2s ease;
+}
+
+@keyframes dropdownFade {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: #cbd5e1;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-size: 0.8rem;
+  font-weight: 500;
+  background: transparent;
+  border: none;
+  width: 100%;
+  text-align: left;
+}
+
+.dropdown-item i {
+  width: 18px;
+  font-size: 0.8rem;
+  text-align: center;
+  flex-shrink: 0;
+  color: #64748b;
+}
+
+.dropdown-item:hover {
+  background: rgba(79, 70, 229, 0.15);
+  color: white;
+}
+
+.dropdown-item:hover i {
+  color: #818cf8;
+}
+
+/* ── Logout Button ── */
+.logout-btn {
+  color: #f87171;
+  margin-top: 2px;
+}
+
+.logout-btn i:first-child {
+  color: #f87171;
+}
+
+.logout-btn:hover {
+  background: rgba(248, 113, 113, 0.1);
+  color: #fca5a5;
+}
+
+.logout-btn:hover i:first-child {
+  color: #fca5a5;
+}
+
+/* ── User Footer ── */
+.user-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(0, 0, 0, 0.15);
+  flex-shrink: 0;
+}
+
+.avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 2px solid rgba(79, 70, 229, 0.3);
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.user-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.user-info .name {
+  color: white;
+  font-weight: 600;
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+
+.user-info .role {
+  color: #94a3b8;
+  font-size: 0.65rem;
+  margin: 0;
+  margin-top: 2px;
+}
+
+/* ── Responsive ── */
+@media (max-width: 768px) {
+  .sidebar {
+    width: 72px;
+  }
+
+  .logo-text,
+  .user-info,
+  .nav-item span,
+  .section-label {
+    display: none;
+  }
+
+  .logo-area,
+  .user-footer {
+    justify-content: center;
+    padding: 16px 8px;
+  }
+
+  .logo-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .logo-icon svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .nav-item {
+    justify-content: center;
+    padding: 12px;
+    border-radius: 8px;
+  }
+
+  .nav-item i:first-child {
+    width: auto;
+    font-size: 1.1rem;
+  }
+
+  .nav-item.active::before {
+    display: none;
+  }
+
+  .nav-item.active {
+    background: rgba(79, 70, 229, 0.2);
+  }
+
+  .nav-section {
+    padding: 0;
+  }
+
+  .avatar {
+    width: 32px;
+    height: 32px;
+  }
+
+  .user-footer {
+    padding: 12px 8px;
+  }
+
+  /* Hide plus button on mobile */
+  .nav-plus-btn {
+    display: none;
+  }
+}
+.transfer-stu{
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+}
+

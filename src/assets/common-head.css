@@ -1,0 +1,55 @@
+/* Header - Increased */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.title-section {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.title {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: #1e293b;
+}
+.icon-wrapper {
+  width: 42px;
+  height: 42px;
+  background: linear-gradient(135deg, #3b82f6, #1e40af);
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-wrapper i {
+  font-size: 1.3rem;
+  color: white;
+}
+.filters-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+  background: white;
+  padding: 14px 18px;
+  border-radius: 16px;
+  border: 1px solid #eef2ff;
+  align-items: center;
+}
+.search-wrapper {
+  flex: 2;
+  min-width: 160px;
+  display: flex;
+  align-items: center;
+  background: #f1f5f9;
+  border-radius: 32px;
+  padding: 0 13px;
+  gap: 6px;
+}
