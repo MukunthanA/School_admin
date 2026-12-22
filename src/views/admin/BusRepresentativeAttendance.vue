@@ -9,7 +9,7 @@
         <div>
           <h1>Bus {{ busInfo.busNumber }} — {{ busInfo.routeName }}</h1>
           <p class="bus-subtext">
-            Driver: {{ busInfo.driverName || 'N/A' }}
+            Driver: {{ currentDriverName || 'N/A' }}
             <span v-if="busInfo.contactNumber"> · {{ busInfo.contactNumber }}</span>
           </p>
         </div>
@@ -19,6 +19,58 @@
         <i class="fas fa-sign-out-alt"></i> Logout
       </button>
     </header>
+
+    <!-- Live Trip GPS Tracking Card -->
+    <section class="trip-gps-card">
+      <div class="trip-gps-left">
+        <div class="gps-status-badge" :class="gpsStatusClass">
+          <span class="gps-dot"></span>
+          <span>{{ gpsStatusLabel }}</span>
+        </div>
+        <div class="trip-driver-field">
+          <label for="trip-driver-name">Trip Driver:</label>
+          <input
+            id="trip-driver-name"
+            v-model="tripDriverName"
+            type="text"
+            placeholder="Driver name for this trip"
+            :disabled="isTracking"
+          />
+        </div>
+        <div v-if="lastGpsFix" class="gps-meta">
+          <span><i class="fas fa-crosshairs"></i> ±{{ Math.round(lastGpsFix.accuracy || 0) }}m</span>
+          <span><i class="fas fa-clock"></i> {{ lastGpsSyncLabel }}</span>
+        </div>
+      </div>
+
+      <div class="trip-gps-right">
+        <button
+          v-if="!isTracking"
+          type="button"
+          class="btn-trip start"
+          @click="startTripTracking"
+        >
+          <i class="fas fa-location-arrow"></i> Start Trip (Share GPS)
+        </button>
+        <button
+          v-else
+          type="button"
+          class="btn-trip stop"
+          @click="stopTripTracking"
+        >
+          <i class="fas fa-stop-circle"></i> End Trip
+        </button>
+      </div>
+
+      <p v-if="gpsMessage" :class="['gps-feedback', gpsMessageType]">
+        <i :class="gpsMessageType === 'error' ? 'fas fa-exclamation-triangle' : 'fas fa-info-circle'"></i>
+        {{ gpsMessage }}
+      </p>
+      <p class="gps-browser-note">
+        <i class="fas fa-mobile-alt"></i>
+        Keep this page open while driving so live GPS location keeps updating for parents and admin.
+      </p>
+    </section>
 
     <!-- Controls Card -->
     <section class="controls-card">
@@ -165,11 +217,45 @@
         </table>
       </div>
     </section>
+
+    <!-- Last 7 Days Driver History -->
+    <section class="history-card">
+      <div class="history-header">
+        <h2><i class="fas fa-history"></i> Last 7 Days Driver History</h2>
+        <button type="button" class="btn-refresh-history" @click="loadDriverHistory">
+          <i :class="driverHistoryLoading ? 'fas fa-spinner fa-spin' : 'fas fa-sync-alt'"></i>
+          Refresh
+        </button>
+      </div>
+
+      <p v-if="driverHistoryNote" class="history-note">
+        <i class="fas fa-info-circle"></i> {{ driverHistoryNote }}
+      </p>
+
+      <div class="table-scroll">
+        <table class="attendance-table history-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Morning Driver</th>
+              <th>Evening Driver</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in lastSevenDaysRows" :key="row.date">
+              <td><strong>{{ row.label }}</strong></td>
+              <td>{{ row.morningDriver || '—' }}</td>
+              <td>{{ row.eveningDriver || '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import BASE_API from '@/config/api'
 
@@ -180,8 +266,14 @@ const busInfo = ref({
   busNumber: '',
   routeName: '',
   driverName: '',
+  activeDriverName: '',
   contactNumber: ''
 })
+
+const tripDriverName = ref('')
+const currentDriverName = computed(
+  () => tripDriverName.value.trim() || busInfo.value.activeDriverName || busInfo.value.driverName || ''
+)
 
 const session = ref('Morning')
 const attendanceDate = ref(new Date().toISOString().split('T')[0])
@@ -190,6 +282,91 @@ const students = ref([])
 const loading = ref(false)
 const saving = ref(false)
 const feedback = ref({ type: '', message: '' })
+
+// Live GPS Tracking state
+const isTracking = ref(false)
+const gpsError = ref('')
+const gpsMessage = ref('')
+const gpsMessageType = ref('info')
+const lastGpsFix = ref(null)
+const lastGpsSyncAt = ref(null)
+let gpsWatchId = null
+let wakeLock = null
+let lastSentTimestamp = 0
+const GPS_SEND_INTERVAL_MS = 5000
+
+const gpsStatusClass = computed(() => {
+  if (gpsError.value) return 'error'
+  if (isTracking.value) return 'live'
+  return 'idle'
+})
+
+const gpsStatusLabel = computed(() => {
+  if (gpsError.value) return 'GPS Error'
+  if (isTracking.value) return 'Live GPS Sharing'
+  return 'GPS Off'
+})
+
+const lastGpsSyncLabel = computed(() => {
+  if (!lastGpsSyncAt.value) return 'Waiting...'
+  return lastGpsSyncAt.value.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  })
+})
+
+// Last 7 days driver history
+const driverHistoryRecords = ref([])
+const driverHistoryLoading = ref(false)
+const driverHistoryNote = ref('')
+
+const lastSevenDaysRows = computed(() => {
+  const byDate = new Map()
+  driverHistoryRecords.value.forEach(item => {
+    const rawDate = String(item.date || item.trip_date || item.attendance_date || '').slice(0, 10)
+    if (!rawDate) return
+    const existing = byDate.get(rawDate) || { morningDriver: '', eveningDriver: '' }
+    const mDriver = item.morningDriver || item.morning_driver || ''
+    const eDriver = item.eveningDriver || item.evening_driver || ''
+    const sDriver = item.driverName || item.driver_name || ''
+    const rowSession = String(item.session || '').toLowerCase()
+
+    if (mDriver) existing.morningDriver = mDriver
+    if (eDriver) existing.eveningDriver = eDriver
+    if (sDriver) {
+      if (rowSession === 'morning') existing.morningDriver = sDriver
+      else if (rowSession === 'evening') existing.eveningDriver = sDriver
+      else {
+        if (!existing.morningDriver) existing.morningDriver = sDriver
+        if (!existing.eveningDriver) existing.eveningDriver = sDriver
+      }
+    }
+    byDate.set(rawDate, existing)
+  })
+
+  const rows = []
+  const today = new Date()
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(today)
+    d.setDate(today.getDate() - i)
+    const iso = d.toISOString().split('T')[0]
+    const label = d.toLocaleDateString(undefined, {
+      weekday: 'short',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    })
+    const entry = byDate.get(iso) || { morningDriver: '', eveningDriver: '' }
+    rows.push({
+      date: iso,
+      label: i === 0 ? `${label} (Today)` : label,
+      morningDriver: entry.morningDriver,
+      eveningDriver: entry.eveningDriver
+    })
+  }
+  return rows
+})
 
 const filteredStudents = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -205,6 +382,22 @@ const presentCount = computed(() => students.value.filter(s => s.status === 'P')
 const absentCount = computed(() => students.value.filter(s => s.status === 'A').length)
 const unmarkedCount = computed(() => students.value.filter(s => s.status !== 'P' && s.status !== 'A').length)
 
+const getBusAuthHeaders = (extraHeaders = {}) => {
+  const token = localStorage.getItem('bus_token')
+  const headers = { ...extraHeaders }
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
+  }
+  return headers
+}
+
+const handleUnauthorized = () => {
+  localStorage.removeItem('busRepLoggedIn')
+  localStorage.removeItem('busRepSession')
+  localStorage.removeItem('bus_token')
+  router.push('/bus-login')
+}
+
 const loadDailyAttendance = async () => {
   if (!busInfo.value.id) return
   loading.value = true
@@ -217,7 +410,13 @@ const loadDailyAttendance = async () => {
       date: attendanceDate.value,
       session: session.value
     })
-    const res = await fetch(`${BASE_API}/transport/get_bus_attendance.php?${params.toString()}`)
+    const res = await fetch(`${BASE_API}/transport/get_bus_attendance.php?${params.toString()}`, {
+      headers: getBusAuthHeaders()
+    })
+    if (res.status === 401 || res.status === 403) {
+      handleUnauthorized()
+      return
+    }
     const data = await res.json()
 
     if (data.success) {
@@ -225,6 +424,11 @@ const loadDailyAttendance = async () => {
         ...s,
         status: s.status || null
       }))
+      const embeddedHistory = data.driver_history || data.driverHistory
+      if (Array.isArray(embeddedHistory) && embeddedHistory.length > 0 && driverHistoryRecords.value.length === 0) {
+        driverHistoryRecords.value = embeddedHistory
+        driverHistoryNote.value = ''
+      }
     } else {
       students.value = []
       feedback.value = { type: 'error', message: data.message || 'Failed to load students' }
@@ -252,6 +456,176 @@ const markAll = (status) => {
   })
 }
 
+const loadDriverHistory = async () => {
+  if (!busInfo.value.id) return
+  driverHistoryLoading.value = true
+  driverHistoryNote.value = ''
+
+  try {
+    const params = new URLSearchParams({
+      bus_id: String(busInfo.value.id),
+      days: '7'
+    })
+    const res = await fetch(`${BASE_API}/transport/get_bus_driver_history.php?${params.toString()}`, {
+      headers: getBusAuthHeaders()
+    })
+    if (res.status === 401 || res.status === 403) {
+      handleUnauthorized()
+      return
+    }
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`)
+    }
+    const data = await res.json()
+    if (data.success && Array.isArray(data.data || data.history)) {
+      driverHistoryRecords.value = data.data || data.history
+      if (driverHistoryRecords.value.length === 0) {
+        driverHistoryNote.value = 'No driver trip logs recorded in the last 7 days yet.'
+      }
+    } else {
+      driverHistoryRecords.value = []
+      driverHistoryNote.value = data.message || 'No driver history available yet.'
+    }
+  } catch (err) {
+    console.warn('Driver history endpoint unavailable:', err)
+    driverHistoryNote.value = 'Driver history endpoint is not available on the server yet.'
+  } finally {
+    driverHistoryLoading.value = false
+  }
+}
+
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen')
+      wakeLock.addEventListener('release', () => {
+        wakeLock = null
+      })
+    }
+  } catch {
+    // Wake Lock is optional — ignore unsupported/rejected errors
+  }
+}
+
+async function releaseWakeLock() {
+  try {
+    if (wakeLock) {
+      await wakeLock.release()
+      wakeLock = null
+    }
+  } catch {
+    wakeLock = null
+  }
+}
+
+async function sendLocationUpdate(position, active = true) {
+  if (!busInfo.value.id) return
+  const payload = {
+    bus_id: busInfo.value.id,
+    driver_name: currentDriverName.value,
+    session: session.value,
+    latitude: position ? position.coords.latitude : (lastGpsFix.value?.latitude ?? null),
+    longitude: position ? position.coords.longitude : (lastGpsFix.value?.longitude ?? null),
+    speed: position ? position.coords.speed : null,
+    heading: position ? position.coords.heading : null,
+    accuracy: position ? position.coords.accuracy : null,
+    is_active: active,
+    recorded_at: new Date().toISOString()
+  }
+
+  try {
+    const res = await fetch(`${BASE_API}/transport/update_bus_location.php`, {
+      method: 'POST',
+      headers: getBusAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(payload)
+    })
+    if (res.status === 401 || res.status === 403) {
+      await stopTripTracking(false)
+      handleUnauthorized()
+      return
+    }
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok || data.success === false) {
+      gpsMessageType.value = 'error'
+      gpsMessage.value = data.message || 'Location captured locally, waiting for backend update endpoint.'
+      return
+    }
+    lastGpsSyncAt.value = new Date()
+    gpsMessageType.value = 'info'
+    gpsMessage.value = active
+      ? 'Live GPS is broadcasting to admin and parents.'
+      : 'Trip ended. Live GPS sharing stopped.'
+  } catch (err) {
+    console.warn('Error sending bus location:', err)
+    gpsMessageType.value = 'error'
+    gpsMessage.value = 'Unable to reach location update API. Will retry on next GPS fix.'
+  }
+}
+
+async function startTripTracking() {
+  gpsError.value = ''
+  gpsMessage.value = ''
+
+  if (!('geolocation' in navigator)) {
+    gpsError.value = 'Geolocation is not supported on this device/browser.'
+    gpsMessageType.value = 'error'
+    gpsMessage.value = gpsError.value
+    return
+  }
+
+  isTracking.value = true
+  lastSentTimestamp = 0
+  gpsMessageType.value = 'info'
+  gpsMessage.value = 'Requesting GPS location...'
+  await requestWakeLock()
+
+  gpsWatchId = navigator.geolocation.watchPosition(
+    async (position) => {
+      gpsError.value = ''
+      lastGpsFix.value = {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracy: position.coords.accuracy
+      }
+
+      const now = Date.now()
+      if (now - lastSentTimestamp >= GPS_SEND_INTERVAL_MS) {
+        lastSentTimestamp = now
+        await sendLocationUpdate(position, true)
+      }
+    },
+    (err) => {
+      let msg = 'Unable to read GPS location.'
+      if (err.code === 1) msg = 'Location permission denied. Please enable GPS access for this site.'
+      else if (err.code === 2) msg = 'GPS signal unavailable. Move to an open area and try again.'
+      else if (err.code === 3) msg = 'GPS request timed out. Retrying...'
+      gpsError.value = msg
+      gpsMessageType.value = 'error'
+      gpsMessage.value = msg
+    },
+    {
+      enableHighAccuracy: true,
+      maximumAge: 5000,
+      timeout: 15000
+    }
+  )
+}
+
+async function stopTripTracking(notifyServer = true) {
+  if (gpsWatchId !== null && 'geolocation' in navigator) {
+    navigator.geolocation.clearWatch(gpsWatchId)
+    gpsWatchId = null
+  }
+  await releaseWakeLock()
+  const wasTracking = isTracking.value
+  isTracking.value = false
+  gpsError.value = ''
+
+  if (notifyServer && wasTracking) {
+    await sendLocationUpdate(null, false)
+  }
+}
+
 const saveAttendance = async () => {
   const markedRecords = students.value
     .filter(s => s.status === 'P' || s.status === 'A')
@@ -271,15 +645,22 @@ const saveAttendance = async () => {
   try {
     const res = await fetch(`${BASE_API}/transport/save_bus_attendance.php`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getBusAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         bus_id: busInfo.value.id,
         attendance_date: attendanceDate.value,
         session: session.value,
-        marked_by: `Bus ${busInfo.value.busNumber}`,
+        driver_name: currentDriverName.value,
+        marked_by: currentDriverName.value
+          ? `${currentDriverName.value} (Bus ${busInfo.value.busNumber})`
+          : `Bus ${busInfo.value.busNumber}`,
         records: markedRecords
       })
     })
+    if (res.status === 401 || res.status === 403) {
+      handleUnauthorized()
+      return
+    }
     const data = await res.json()
 
     if (data.success) {
@@ -288,6 +669,7 @@ const saveAttendance = async () => {
         message: `${session.value} attendance saved for ${data.saved_count} student(s) on ${attendanceDate.value}.`
       }
       await loadDailyAttendance()
+      await loadDriverHistory()
     } else {
       feedback.value = { type: 'error', message: data.message || 'Failed to save attendance' }
     }
@@ -299,24 +681,34 @@ const saveAttendance = async () => {
   }
 }
 
-const logout = () => {
-  localStorage.removeItem('busRepLoggedIn')
-  localStorage.removeItem('busRepSession')
-  router.push('/bus-login')
+const logout = async () => {
+  await stopTripTracking(true)
+  handleUnauthorized()
 }
 
 onMounted(() => {
   const raw = localStorage.getItem('busRepSession')
   if (!raw) {
-    router.push('/bus-login')
+    handleUnauthorized()
     return
   }
   try {
-    busInfo.value = JSON.parse(raw)
+    const parsed = JSON.parse(raw)
+    if (!parsed || !parsed.id) {
+      handleUnauthorized()
+      return
+    }
+    busInfo.value = parsed
+    tripDriverName.value = parsed.activeDriverName || parsed.driverName || parsed.driver_name || ''
     loadDailyAttendance()
+    loadDriverHistory()
   } catch {
-    router.push('/bus-login')
+    handleUnauthorized()
   }
+})
+
+onBeforeUnmount(() => {
+  stopTripTracking(false)
 })
 </script>
 
@@ -653,5 +1045,204 @@ onMounted(() => {
   text-align: center;
   color: #64748b;
   font-size: 0.92rem;
+}
+
+/* Live Trip GPS Card */
+.trip-gps-card {
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 14px 20px;
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+  border: 1px solid #e2e8f0;
+}
+
+.trip-gps-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.gps-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.gps-status-badge .gps-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.gps-status-badge.idle {
+  background: #f1f5f9;
+  color: #475569;
+}
+.gps-status-badge.idle .gps-dot {
+  background: #94a3b8;
+}
+
+.gps-status-badge.live {
+  background: #dcfce7;
+  color: #15803d;
+}
+.gps-status-badge.live .gps-dot {
+  background: #16a34a;
+  box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.25);
+}
+
+.gps-status-badge.error {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.gps-status-badge.error .gps-dot {
+  background: #dc2626;
+}
+
+.trip-driver-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.trip-driver-field input {
+  padding: 6px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  min-width: 170px;
+}
+
+.trip-driver-field input:disabled {
+  background: #f8fafc;
+  color: #64748b;
+}
+
+.gps-meta {
+  display: inline-flex;
+  gap: 12px;
+  font-size: 0.78rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.btn-trip {
+  border: none;
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffffff;
+}
+
+.btn-trip.start {
+  background: linear-gradient(135deg, #16a34a, #15803d);
+}
+
+.btn-trip.stop {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+}
+
+.gps-feedback {
+  width: 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.gps-feedback.info {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.gps-feedback.error {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.gps-browser-note {
+  width: 100%;
+  margin: 0;
+  font-size: 0.75rem;
+  color: #64748b;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Last 7 Days Driver History Card */
+.history-card {
+  margin-top: 20px;
+  background: #ffffff;
+  border-radius: 20px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+  overflow: hidden;
+}
+
+.history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 20px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.history-header h2 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-refresh-history {
+  background: #eff6ff;
+  color: #2563eb;
+  border: 1px solid #bfdbfe;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.history-note {
+  margin: 0;
+  padding: 10px 20px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.78rem;
+  border-bottom: 1px solid #f1f5f9;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 </style>

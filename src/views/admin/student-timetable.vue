@@ -108,7 +108,7 @@
             <div>
               <h3>Weekly Timetable</h3>
               <p class="timetable-subtitle">
-                {{ weekDays.length }} {{ weekDays.length === 1 ? 'day' : 'days' }} &bull; {{ periods.length }} {{ periods.length === 1 ? 'period' : 'periods' }}
+                {{ displayWeekDays.length }} {{ displayWeekDays.length === 1 ? 'day' : 'days' }} &bull; {{ displayPeriods.length }} {{ displayPeriods.length === 1 ? 'period' : 'periods' }}
               </p>
             </div>
           </div>
@@ -140,8 +140,8 @@
                   <span>Day / Time</span>
                 </th>
                 <th
-                  v-for="period in periods"
-                  :key="period.time"
+                  v-for="period in displayPeriods"
+                  :key="period.period || period.time"
                   class="period-header"
                 >
                   <div class="period-content">
@@ -153,7 +153,7 @@
                       </span>
                     </div>
 
-                    <div class="period-actions">
+                    <div v-if="!period.isDerived" class="period-actions">
                       <button
                         class="edit-icon-btn"
                         @click="openEditPeriod(period)"
@@ -175,7 +175,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="day in weekDays" :key="day">
+              <tr v-for="day in displayWeekDays" :key="day">
                 <td class="day-cell">
                   <div class="day-header">
                     <div class="day-name-wrap">
@@ -183,7 +183,7 @@
                       <strong>{{ day }}</strong>
                     </div>
 
-                    <div class="day-actions">
+                    <div v-if="isConfiguredDay(day)" class="day-actions">
                       <button
                         class="edit-icon-btn"
                         @click="openEditDay(day)"
@@ -203,7 +203,7 @@
                   </div>
                 </td>
 
-                <td v-for="period in periods" :key="period.time" class="subject-cell">
+                <td v-for="period in displayPeriods" :key="period.period || period.time" class="subject-cell">
                   <div
                     v-if="getSubjectForClass(day, period)"
                     class="slot-card slot-assigned"
@@ -447,7 +447,7 @@
         class="premium-select"
       >
         <option
-          v-for="day in weekDays"
+          v-for="day in displayWeekDays"
           :key="day"
           :value="day"
         >
@@ -1584,43 +1584,145 @@ const examModalTitle = computed(() =>
     : 'Edit'
 )
 
-const getSubjectForClass = (day, period) => {
+const WEEKDAY_ORDER = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday'
+]
 
-  if (!Array.isArray(timetableData.value)) {
-    return ''
+const isConfiguredDay = (day) => {
+  const normalized = String(day || '').trim().toLowerCase()
+  return (Array.isArray(weekDays.value) ? weekDays.value : []).some(
+    d => String(d || '').trim().toLowerCase() === normalized
+  )
+}
+
+const displayWeekDays = computed(() => {
+  const configured = Array.isArray(weekDays.value) ? [...weekDays.value] : []
+  const seen = new Set(configured.map(d => String(d || '').trim().toLowerCase()))
+
+  const extra = []
+  if (Array.isArray(timetableData.value)) {
+    for (const row of timetableData.value) {
+      const rawDay = String(row?.day_name || '').trim()
+      if (!rawDay || !row?.subject_name) continue
+      const key = rawDay.toLowerCase()
+      if (!seen.has(key)) {
+        seen.add(key)
+        extra.push(rawDay)
+      }
+    }
   }
 
-  const item = timetableData.value.find(
-    row =>
-      row.day_name === day &&
-      Number(row.period_no) === Number(period.period)
+  extra.sort((a, b) => {
+    const idxA = WEEKDAY_ORDER.indexOf(a.toLowerCase())
+    const idxB = WEEKDAY_ORDER.indexOf(b.toLowerCase())
+    const orderA = idxA === -1 ? 99 : idxA
+    const orderB = idxB === -1 ? 99 : idxB
+    return orderA - orderB
+  })
+
+  return [...configured, ...extra]
+})
+
+const displayPeriods = computed(() => {
+  const configured = Array.isArray(periods.value)
+    ? periods.value.map(p => ({ ...p, isDerived: false }))
+    : []
+  const seen = new Set(
+    configured
+      .map(p => Number(p.period))
+      .filter(n => Number.isFinite(n) && n > 0)
   )
 
-  return item?.subject_name || ''
+  const extra = []
+  if (Array.isArray(timetableData.value)) {
+    for (const row of timetableData.value) {
+      const pNo = Number(row?.period_no)
+      if (!Number.isFinite(pNo) || pNo <= 0 || !row?.subject_name) continue
+      if (!seen.has(pNo)) {
+        seen.add(pNo)
+        extra.push({
+          period: pNo,
+          time: row.period_time || row.time || `Period ${pNo}`,
+          isDerived: true
+        })
+      }
+    }
+  }
+
+  return [...configured, ...extra].sort(
+    (a, b) => Number(a.period || 0) - Number(b.period || 0)
+  )
+})
+
+const getSlotItem = (day, period) => {
+  if (!Array.isArray(timetableData.value)) {
+    return null
+  }
+
+  const normalizedDay = String(day || '').trim().toLowerCase()
+  const periodNo = Number(period?.period ?? period)
+  const matches = timetableData.value.filter(
+    row =>
+      String(row.day_name || '').trim().toLowerCase() === normalizedDay &&
+      Number(row.period_no) === periodNo
+  )
+
+  if (!matches.length) {
+    return null
+  }
+
+  const activeMatches = activeAcademicYearId.value
+    ? matches.filter(
+        row => String(row.academic_year_id) === String(activeAcademicYearId.value)
+      )
+    : []
+  const pool = activeMatches.length ? activeMatches : matches
+
+  const sorted = [...pool].sort((a, b) => {
+    const aTime = a.created_at ? Date.parse(a.created_at) || 0 : 0
+    const bTime = b.created_at ? Date.parse(b.created_at) || 0 : 0
+    if (bTime !== aTime) {
+      return bTime - aTime
+    }
+
+    const aHasTeacher = a.teacher_name || (a.teacher_id && String(a.teacher_id) !== '0') ? 1 : 0
+    const bHasTeacher = b.teacher_name || (b.teacher_id && String(b.teacher_id) !== '0') ? 1 : 0
+    return bHasTeacher - aHasTeacher
+  })
+
+  return sorted[0]
+}
+
+const getSubjectForClass = (day, period) => {
+  return getSlotItem(day, period)?.subject_name || ''
 }
 const getTeacherFreePeriods = (teacherId, day) => {
-  const totalPeriods = periods.value.length
+  const totalPeriods = displayPeriods.value.length
 
-  const occupied = timetableData.value.filter(item =>
-    item.day_name === day &&
-    String(item.teacher_id) === String(teacherId)
-  ).length
+  const occupied = displayPeriods.value.filter(period => {
+    const item = getSlotItem(day, period)
+    return item && String(item.teacher_id) === String(teacherId)
+  }).length
 
   return totalPeriods - occupied
 }
 const getTeacherForClass = (day, period) => {
-
-  if (!Array.isArray(timetableData.value)) {
-    return ''
+  const item = getSlotItem(day, period)
+  if (!item) return ''
+  if (item.teacher_name) return item.teacher_name
+  if (item.teacher_id && String(item.teacher_id) !== '0') {
+    const teacher = teachersList.value.find(
+      t => String(t.id) === String(item.teacher_id)
+    )
+    return teacher?.name || ''
   }
-
-  const item = timetableData.value.find(
-    row =>
-      row.day_name === day &&
-      Number(row.period_no) === Number(period.period || period)
-  )
-
-  return item?.teacher_name || ''
+  return ''
 }
 
 const clearSelection = () => {
@@ -1665,11 +1767,17 @@ const applyDayBulk = async () => {
   {
     grade: selectedGrade.value,
     section: selectedSection.value,
+    academic_year_id: activeAcademicYearId.value,
     day: bulkDay.value,
     subjects: bulkSubjectTeachers.value
   }
 )
     console.log(response.data)
+
+    if (!response.data?.success) {
+      alert(response.data?.message || 'Failed to update day')
+      return
+    }
 
     const res = await axios.get(
   `${BASE_API}/timetable/list.php?grade=${selectedGrade.value}&section=${selectedSection.value}`
@@ -1693,17 +1801,13 @@ const applyDayBulk = async () => {
 
 const openEditSubject = (day, period) => {
 
-  const item = timetableData.value.find(
-    row =>
-      row.day_name === day &&
-      Number(row.period_no) === Number(period)
-  )
+  const item = getSlotItem(day, period)
 
   editSubjectData.value = {
     day,
     period,
     newSubject: item?.subject_name || '',
-    teacher_id: item?.teacher_id || ''
+    teacher_id: item?.teacher_id && String(item.teacher_id) !== '0' ? item.teacher_id : ''
   }
 
   showSubjectModal.value = true
@@ -1733,6 +1837,7 @@ const saveSubjectEdit = async () => {
   {
     grade: selectedGrade.value,
     section: selectedSection.value,
+    academic_year_id: activeAcademicYearId.value,
     day: editSubjectData.value.day,
     period: Number(editSubjectData.value.period),
     subject: editSubjectData.value.newSubject,
@@ -1774,10 +1879,10 @@ const deleteSubject = async (day, period) => {
     const res = await axios.post(
     `${BASE_API}/timetable/delete_subject.php`,
     {
-      grade: Number(selectedGrade.value),
-      section: Number(selectedSection.value),
+      grade: selectedGrade.value,
+      section: selectedSection.value,
       day,
-      period
+      period: Number(period)
     }
   )
 
@@ -1856,13 +1961,18 @@ const openEditDay = (day) => {
 
 const saveDayEdit = async () => {
 
+  if (!String(editDayForm.value.newName || '').trim()) {
+    alert('Please enter day name')
+    return
+  }
+
   try {
 
     const res = await axios.post(
   `${BASE_API}/timetable/update_day.php`,
   {
     old_day: editDayForm.value.oldName,
-    new_day: editDayForm.value.newName
+    new_day: String(editDayForm.value.newName).trim()
   }
 )
 
@@ -1874,6 +1984,8 @@ const saveDayEdit = async () => {
 
       closeModals()
 
+    } else {
+      alert(res.data?.message || 'Failed to update day')
     }
 
   } catch(err){
@@ -2287,14 +2399,18 @@ const deleteExam = async (exam) => {
   }
 )
 
-    alert(res.data.message)
+    if (res.data?.success) {
+      alert(res.data.message || 'Deleted successfully')
 
-    const reload = await axios.get(
-  `${BASE_API}/exams/list.php?grade=${selectedGrade.value}&section=${selectedSection.value}`
-)
+      const reload = await axios.get(
+        `${BASE_API}/exams/list.php?grade=${selectedGrade.value}&section=${selectedSection.value}`
+      )
 
-    examData.value =
-      reload.data.data || []
+      examData.value =
+        reload.data.data || []
+    } else {
+      alert(res.data?.message || 'Delete failed')
+    }
 
   } catch (err) {
 
@@ -2352,8 +2468,12 @@ const printCurrentTimetable = () => {
     const timetableHTML =
         document.querySelector('.timetable-table').outerHTML
 
-    const subjectTeacherRows = timetableData.value
-        .filter(item => item.subject_name)
+    const subjectTeacherRows = displayWeekDays.value
+        .flatMap(day =>
+            displayPeriods.value
+                .map(period => getSlotItem(day, period))
+                .filter(item => item && item.subject_name)
+        )
         .map(item => `
             <tr>
                 <td>${item.subject_name}</td>

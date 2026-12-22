@@ -567,6 +567,16 @@ const openEditModal = (a) => {
 }
 const saveAnnouncement = async () => {
 
+  if (!String(announcementForm.value.title || '').trim()) {
+    alert('Please enter a title')
+    return
+  }
+
+  if (!String(announcementForm.value.content || '').trim()) {
+    alert('Please enter content')
+    return
+  }
+
   try {
 
     const url = isEditing.value
@@ -602,11 +612,14 @@ const saveAnnouncement = async () => {
       closeModal()
 
       fetchAnnouncements()
+    } else {
+      alert(result.message || 'Failed to save announcement')
     }
 
   } catch (error) {
 
     console.error(error)
+    alert('Failed to save announcement')
 
   }
 }

@@ -892,7 +892,8 @@ const addDepartment = async () => {
     const res = await axios.post(
   `${BASE_API}/departments/create.php`, { department_name: newDepartment.value.trim() })
     if (res.data.success) { await loadDepartments(); closeDeptModal(); alert("Department Added") }
-  } catch (err) { console.log(err) }
+    else alert(res.data?.message || "Failed to add department")
+  } catch (err) { console.log(err); alert("Failed to add department") }
 }
 const deleteDepartment = async (department) => {
   if (!confirm(`Delete ${department.department_name}?`)) return
@@ -900,7 +901,8 @@ const deleteDepartment = async (department) => {
     const res = await axios.post(
   `${BASE_API}/departments/delete.php`, { id: department.id })
     if (res.data.success) { await loadDepartments(); alert("Department Deleted") }
-  } catch (err) { console.log(err) }
+    else alert(res.data?.message || "Failed to delete department")
+  } catch (err) { console.log(err); alert("Failed to delete department") }
 }
 
 // Settings modal
@@ -1314,20 +1316,32 @@ const openEditSalaryField = (fieldKey) => {
 const closeEditSalaryFieldModal = () => { showEditSalaryFieldModal.value = false }
 const saveSalaryFieldEdit = async () => {
   if (!selectedTeacher.value) return
+  const prevValue = selectedTeacher.value[editSalaryFieldKey.value]
   selectedTeacher.value[editSalaryFieldKey.value] = editSalaryFieldValue.value
   const teacherIndex = teachers.value.findIndex(t => t.id === selectedTeacher.value.id)
   if (teacherIndex !== -1) teachers.value[teacherIndex][editSalaryFieldKey.value] = editSalaryFieldValue.value
   try {
-    await axios.post(
-  `${BASE_API}/teachers/update.php`,
-  {
-    ...selectedTeacher.value,
-    netSalary: calculateNetSalary(selectedTeacher.value)
+    const res = await axios.post(
+      `${BASE_API}/teachers/update.php`,
+      {
+        ...selectedTeacher.value,
+        netSalary: calculateNetSalary(selectedTeacher.value)
+      }
+    )
+    if (res.data?.success) {
+      alert('Salary component updated successfully')
+      closeEditSalaryFieldModal()
+    } else {
+      selectedTeacher.value[editSalaryFieldKey.value] = prevValue
+      if (teacherIndex !== -1) teachers.value[teacherIndex][editSalaryFieldKey.value] = prevValue
+      alert(res.data?.message || 'Failed to update salary component')
+    }
+  } catch (err) {
+    console.log(err)
+    selectedTeacher.value[editSalaryFieldKey.value] = prevValue
+    if (teacherIndex !== -1) teachers.value[teacherIndex][editSalaryFieldKey.value] = prevValue
+    alert('Failed to update salary component')
   }
-)
-    alert('Salary component updated successfully')
-  } catch (err) { console.log(err) }
-  closeEditSalaryFieldModal()
 }
 
 // Edit salary record (history table)
@@ -1404,8 +1418,11 @@ const viewProfile = async (teacher) => {
 const closeProfile = () => { showProfile.value = false; selectedTeacher.value = null }
 const deleteTeacher = async (id) => {
   if (!confirm("Delete Staff ?")) return
-  try { const res = await axios.post(
-  `${BASE_API}/teachers/delete.php`, { id }); if (res.data.success) { await loadTeachers(); alert("Staff Deleted") } } catch (err) { console.log(err) }
+  try {
+    const res = await axios.post(`${BASE_API}/teachers/delete.php`, { id })
+    if (res.data.success) { await loadTeachers(); alert("Staff Deleted") }
+    else alert(res.data?.message || "Failed to delete staff")
+  } catch (err) { console.log(err); alert("Failed to delete staff") }
 }
 const openAddModal = () => {
   newTeacher.value = {
@@ -1426,7 +1443,8 @@ const addTeacher = async () => {
   payload
 )
     if (res.data.success) { await loadTeachers(); closeAddModal(); alert("Staff Added") }
-  } catch (err) { console.log(err) }
+    else alert(res.data?.message || "Failed to add staff")
+  } catch (err) { console.log(err); alert("Failed to add staff") }
 }
 const openEditModal = (teacher) => { editTeacherData.value = { ...teacher }; updateEditNetSalary(); showEditModal.value = true }
 const closeEditModal = () => { showEditModal.value = false }
@@ -1445,8 +1463,10 @@ const updateTeacher = async () => {
         if (updated) selectedTeacher.value = updated
       }
       alert("Staff Updated")
+    } else {
+      alert(res.data?.message || "Failed to update staff")
     }
-  } catch (err) { console.log(err) }
+  } catch (err) { console.log(err); alert("Failed to update staff") }
 }
 const exportToCSV = () => {
   let csv = "Name,Emp ID,Staff Type,Role,Department,Experience,Phone,Net Salary\n"

@@ -43,6 +43,38 @@
       </div>
     </div>
 
+    <!-- Student Live Bus Tracking URL -->
+    <div class="bus-login-url-card">
+      <div class="bus-url-info">
+        <div class="bus-url-icon">
+          <i class="fas fa-map-marked-alt"></i>
+        </div>
+        <div>
+          <span class="bus-url-label">Student Live Bus Tracking URL</span>
+          <p class="bus-url-sub">Shows live bus location and driver name only (driver phone and call button are hidden)</p>
+        </div>
+      </div>
+      <div class="bus-url-actions">
+        <input
+          type="text"
+          class="bus-url-input"
+          :value="studentTrackingUrl"
+          readonly
+          aria-label="Student Bus Tracking URL"
+          @focus="$event.target.select()"
+        />
+        <button
+          type="button"
+          class="btn-copy-url"
+          :class="{ copied: trackingUrlCopied }"
+          @click="copyStudentTrackingUrl"
+        >
+          <i :class="trackingUrlCopied ? 'fas fa-check' : 'fas fa-copy'"></i>
+          <span>{{ trackingUrlCopied ? 'Copied!' : 'Copy URL' }}</span>
+        </button>
+      </div>
+    </div>
+
     <!-- Summary Cards -->
     <div class="cards-grid">
       <div class="stat-card">
@@ -134,10 +166,26 @@
 <button
   @click="openAttendanceModal(bus)"
   class="btn-icon attendance"
-  title="Attendance"
+  title="Attendance & Driver History"
 >
   <i class="fas fa-user-check"></i>
 </button>
+
+  <button
+    @click="openQrModal(bus)"
+    class="btn-icon qr"
+    title="Bus QR Code"
+  >
+    <i class="fas fa-qrcode"></i>
+  </button>
+
+  <button
+    @click="openLiveTracking(bus)"
+    class="btn-icon track"
+    title="Live Bus Map (Student View)"
+  >
+    <i class="fas fa-map-marker-alt"></i>
+  </button>
 
   <button
     @click="openEditModal(bus)"
@@ -466,6 +514,31 @@
     </div>
 
     <div class="attendance-table-wrapper">
+      <!-- Last 7 Days Driver History -->
+      <div class="driver-history-panel">
+        <div class="driver-history-header">
+          <h3><i class="fas fa-history"></i> Last 7 Days Driver Names</h3>
+          <span v-if="driverHistoryNote" class="driver-history-note">{{ driverHistoryNote }}</span>
+        </div>
+        <div class="driver-history-grid">
+          <div
+            v-for="row in lastSevenDaysDriverRows"
+            :key="row.date"
+            class="driver-day-card"
+          >
+            <span class="driver-day-date">{{ row.label }}</span>
+            <div class="driver-day-line">
+              <small>AM:</small>
+              <strong>{{ row.morningDriver || '—' }}</strong>
+            </div>
+            <div class="driver-day-line">
+              <small>PM:</small>
+              <strong>{{ row.eveningDriver || '—' }}</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div v-if="attendanceLoading" class="empty-state">Loading attendance records...</div>
 
       <!-- Monthly Grid -->
@@ -577,6 +650,36 @@
 
   </div>
 </div>
+
+<!-- Bus QR Code Modal -->
+<div v-if="showQrModal" class="modal-overlay" @click.self="closeQrModal">
+  <div class="modal-content qr-modal">
+    <div class="modal-header">
+      <h2><i class="fas fa-qrcode"></i> Bus QR Sticker — {{ qrBus?.busNumber }}</h2>
+      <button class="modal-close" @click="closeQrModal">&times;</button>
+    </div>
+    <div class="modal-body qr-modal-body">
+      <p class="qr-bus-route">{{ qrBus?.routeName }}</p>
+      <div class="qr-preview-box">
+        <p v-if="qrLoading" class="empty-state">Generating QR code...</p>
+        <p v-else-if="qrError" class="qr-error-text">{{ qrError }}</p>
+        <img v-else-if="qrDataUrl" :src="qrDataUrl" :alt="`QR code for ${qrBus?.busNumber}`" class="qr-preview-img" />
+      </div>
+      <p class="qr-helper-text">
+        Stick this QR code inside the bus. The driver scans it on <strong>/bus-login</strong> to auto-select this bus and then signs in with their password.
+      </p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-secondary" @click="closeQrModal">Close</button>
+      <button type="button" class="btn-secondary" :disabled="!qrDataUrl" @click="downloadBusQr">
+        <i class="fas fa-download"></i> Download PNG
+      </button>
+      <button type="button" class="btn-primary" :disabled="!qrDataUrl" @click="printBusQr">
+        <i class="fas fa-print"></i> Print Sticker
+      </button>
+    </div>
+  </div>
+</div>
 </template>
 
 <script setup>
@@ -584,11 +687,15 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import BASE_API from '@/config/api'
 import { resolveAppUrl, copyToClipboard } from '@/utils/clipboard'
+import { generateQrDataUrl } from '@/utils/qrcode'
 
 const router = useRouter()
 const busLoginUrl = computed(() => resolveAppUrl(router, '/bus-login'))
+const studentTrackingUrl = computed(() => resolveAppUrl(router, '/bus-tracking'))
 const busUrlCopied = ref(false)
+const trackingUrlCopied = ref(false)
 let busCopyTimer = null
+let trackingCopyTimer = null
 
 async function copyBusLoginUrl() {
   const ok = await copyToClipboard(busLoginUrl.value)
@@ -601,6 +708,106 @@ async function copyBusLoginUrl() {
   busCopyTimer = setTimeout(() => {
     busUrlCopied.value = false
   }, 2000)
+}
+
+async function copyStudentTrackingUrl() {
+  const ok = await copyToClipboard(studentTrackingUrl.value)
+  if (!ok) {
+    alert('Unable to copy URL. Please copy it manually.')
+    return
+  }
+  trackingUrlCopied.value = true
+  if (trackingCopyTimer) clearTimeout(trackingCopyTimer)
+  trackingCopyTimer = setTimeout(() => {
+    trackingUrlCopied.value = false
+  }, 2000)
+}
+
+function openLiveTracking(bus) {
+  const href = router.resolve({
+    path: '/bus-tracking',
+    query: { bus_id: String(bus.id) }
+  }).href
+  window.open(href, '_blank', 'noopener')
+}
+
+// ==================== BUS QR CODE MODAL ====================
+const showQrModal = ref(false)
+const qrBus = ref(null)
+const qrDataUrl = ref('')
+const qrLoading = ref(false)
+const qrError = ref('')
+
+async function openQrModal(bus) {
+  qrBus.value = bus
+  qrDataUrl.value = ''
+  qrError.value = ''
+  qrLoading.value = true
+  showQrModal.value = true
+
+  try {
+    const qrTarget = `${busLoginUrl.value}?bus_id=${encodeURIComponent(bus.id)}&bus_number=${encodeURIComponent(bus.busNumber || '')}`
+    qrDataUrl.value = await generateQrDataUrl(qrTarget, 260)
+    if (!qrDataUrl.value) {
+      qrError.value = 'Unable to generate QR image.'
+    }
+  } catch (err) {
+    console.error('QR generation failed:', err)
+    qrError.value = 'Failed to load QR generator. Please check your internet connection.'
+  } finally {
+    qrLoading.value = false
+  }
+}
+
+function closeQrModal() {
+  showQrModal.value = false
+  qrBus.value = null
+  qrDataUrl.value = ''
+  qrError.value = ''
+}
+
+function downloadBusQr() {
+  if (!qrDataUrl.value || !qrBus.value) return
+  const link = document.createElement('a')
+  link.href = qrDataUrl.value
+  link.download = `bus-qr-${String(qrBus.value.busNumber || qrBus.value.id).replace(/[^a-zA-Z0-9_-]/g, '_')}.png`
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+}
+
+function printBusQr() {
+  if (!qrDataUrl.value || !qrBus.value) return
+  const win = window.open('', '_blank', 'width=420,height=520')
+  if (!win) return
+  const safeBusNum = String(qrBus.value.busNumber || '').replace(/[<>&"]/g, '')
+  const safeRoute = String(qrBus.value.routeName || '').replace(/[<>&"]/g, '')
+  win.document.write(`
+    <!doctype html>
+    <html>
+      <head>
+        <title>Bus QR - ${safeBusNum}</title>
+        <style>
+          body { font-family: Arial, sans-serif; text-align: center; padding: 32px; color: #0f172a; }
+          .card { border: 2px solid #0f172a; border-radius: 16px; padding: 24px; display: inline-block; }
+          h1 { margin: 0 0 6px; font-size: 24px; }
+          p { margin: 4px 0 18px; color: #475569; font-size: 14px; }
+          img { width: 240px; height: 240px; }
+          .foot { margin-top: 14px; font-size: 12px; color: #64748b; }
+        </style>
+      </head>
+      <body>
+        <div class="card">
+          <h1>${safeBusNum}</h1>
+          <p>${safeRoute}</p>
+          <img src="${qrDataUrl.value}" alt="Bus QR" />
+          <div class="foot">Scan to start bus trip &amp; attendance</div>
+        </div>
+        <script>window.onload = function(){ window.print(); };<\/script>
+      </body>
+    </html>
+  `)
+  win.document.close()
 }
 // ==================== BUS DATA ====================
 
@@ -674,12 +881,86 @@ const attendanceSummary = ref({
   percentage: 0
 })
 
+const driverHistoryRecords = ref([])
+const driverHistoryNote = ref('')
+
+const lastSevenDaysDriverRows = computed(() => {
+  const byDate = new Map()
+  driverHistoryRecords.value.forEach(item => {
+    const rawDate = String(item.date || item.trip_date || item.attendance_date || '').slice(0, 10)
+    if (!rawDate) return
+    const existing = byDate.get(rawDate) || { morningDriver: '', eveningDriver: '' }
+    const mDriver = item.morningDriver || item.morning_driver || ''
+    const eDriver = item.eveningDriver || item.evening_driver || ''
+    const sDriver = item.driverName || item.driver_name || ''
+    const rowSession = String(item.session || '').toLowerCase()
+
+    if (mDriver) existing.morningDriver = mDriver
+    if (eDriver) existing.eveningDriver = eDriver
+    if (sDriver) {
+      if (rowSession === 'morning') existing.morningDriver = sDriver
+      else if (rowSession === 'evening') existing.eveningDriver = sDriver
+      else {
+        if (!existing.morningDriver) existing.morningDriver = sDriver
+        if (!existing.eveningDriver) existing.eveningDriver = sDriver
+      }
+    }
+    byDate.set(rawDate, existing)
+  })
+
+  const rows = []
+  const today = new Date()
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(today)
+    d.setDate(today.getDate() - i)
+    const iso = d.toISOString().split('T')[0]
+    const label = d.toLocaleDateString(undefined, {
+      weekday: 'short',
+      day: '2-digit',
+      month: 'short'
+    })
+    const entry = byDate.get(iso) || { morningDriver: '', eveningDriver: '' }
+    rows.push({
+      date: iso,
+      label: i === 0 ? `${label} (Today)` : label,
+      morningDriver: entry.morningDriver,
+      eveningDriver: entry.eveningDriver
+    })
+  }
+  return rows
+})
+
+async function loadDriverHistory(busId) {
+  if (!busId) return
+  driverHistoryNote.value = ''
+  try {
+    const res = await fetch(`${BASE_API}/transport/get_bus_driver_history.php?bus_id=${encodeURIComponent(busId)}&days=7`)
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const data = await res.json()
+    if (data.success && Array.isArray(data.data || data.history)) {
+      driverHistoryRecords.value = data.data || data.history
+      if (driverHistoryRecords.value.length === 0) {
+        driverHistoryNote.value = 'No trip logs recorded in the last 7 days.'
+      }
+    } else {
+      driverHistoryRecords.value = []
+      driverHistoryNote.value = data.message || 'No driver history recorded yet.'
+    }
+  } catch (err) {
+    console.warn('Driver history endpoint unavailable:', err)
+    driverHistoryRecords.value = []
+    driverHistoryNote.value = 'Waiting for backend get_bus_driver_history.php endpoint.'
+  }
+}
+
 async function openAttendanceModal(bus) {
   attendanceBus.value = bus
   attendanceSession.value = 'Morning'
   attendanceViewMode.value = 'monthly'
+  driverHistoryRecords.value = []
+  driverHistoryNote.value = ''
   showAttendanceModal.value = true
-  await loadBusAttendance()
+  await Promise.all([loadBusAttendance(), loadDriverHistory(bus.id)])
 }
 
 async function changeAttendanceSession(session) {
@@ -736,6 +1017,12 @@ async function loadBusAttendance() {
 
     if (!result.success) {
       throw new Error(result.message || 'Failed to load bus attendance')
+    }
+
+    const embeddedHistory = result.driver_history || result.driverHistory
+    if (Array.isArray(embeddedHistory) && embeddedHistory.length > 0 && driverHistoryRecords.value.length === 0) {
+      driverHistoryRecords.value = embeddedHistory
+      driverHistoryNote.value = ''
     }
 
     if (attendanceViewMode.value === 'monthly') {
@@ -1050,6 +1337,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (busCopyTimer) clearTimeout(busCopyTimer)
+  if (trackingCopyTimer) clearTimeout(trackingCopyTimer)
 })
 </script>
 <style scoped src="@/assets/common-styles.css"></style>
@@ -1645,5 +1933,120 @@ onBeforeUnmount(() => {
     max-width: none;
     min-width: 0;
   }
+}
+
+.btn-icon.qr { color: #7c3aed; }
+.btn-icon.qr:hover { background: #f3e8ff; transform: scale(1.05); }
+.btn-icon.track { color: #059669; }
+.btn-icon.track:hover { background: #d1fae5; transform: scale(1.05); }
+
+.qr-modal {
+  max-width: 440px;
+}
+
+.qr-modal-body {
+  text-align: center;
+}
+
+.qr-bus-route {
+  font-size: 0.85rem;
+  color: #475569;
+  margin-bottom: 14px;
+}
+
+.qr-preview-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 260px;
+  min-height: 260px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1.5px solid #e2e8f0;
+  background: #ffffff;
+  margin-bottom: 14px;
+}
+
+.qr-preview-img {
+  width: 240px;
+  height: 240px;
+  display: block;
+}
+
+.qr-error-text {
+  color: #dc2626;
+  font-size: 0.82rem;
+}
+
+.qr-helper-text {
+  font-size: 0.78rem;
+  color: #64748b;
+  line-height: 1.45;
+}
+
+.driver-history-panel {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+}
+
+.driver-history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.driver-history-header h3 {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #0f172a;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.driver-history-note {
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.driver-history-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.driver-day-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.driver-day-date {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #2563eb;
+}
+
+.driver-day-line {
+  font-size: 0.76rem;
+  color: #334155;
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+}
+
+.driver-day-line small {
+  color: #64748b;
+  font-weight: 600;
 }
 </style>

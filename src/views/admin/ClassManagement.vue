@@ -14,6 +14,9 @@
         </span>
       </div>
       <div class="header-actions">
+        <button class="btn-primary" style="background:#10b981;" @click="openAddSectionModal">
+          <i class="fas fa-plus-circle"></i> Add Section
+        </button>
         <button class="btn-primary" @click="openAddGradeModal">
           <i class="fas fa-plus-circle"></i> Add Grade
         </button>
@@ -565,8 +568,8 @@
         <th>DAY/TIME</th>
 
         <th
-          v-for="period in periods"
-          :key="period.period"
+          v-for="period in displayPeriods"
+          :key="period.period || period.time"
         >
           {{ period.time }}
         </th>
@@ -577,7 +580,7 @@
     <tbody>
 
       <tr
-        v-for="day in weekDays"
+        v-for="day in displayWeekDays"
         :key="day"
       >
 
@@ -586,8 +589,8 @@
         </td>
 
         <td
-          v-for="period in periods"
-          :key="period.period"
+          v-for="period in displayPeriods"
+          :key="period.period || period.time"
         >
 
           <template
@@ -853,7 +856,12 @@
           </div>
 
           <div class="form-group">
-            <label>Select Sections</label>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+              <label style="margin-bottom:0;">Select Sections</label>
+              <button type="button" class="btn-small" @click="openAddSectionModal">
+                <i class="fas fa-plus"></i> Add Section
+              </button>
+            </div>
             <div
               v-for="section in sectionsList"
               :key="section.id"
@@ -1498,13 +1506,13 @@ const saveGradeSubjects = async () => {
   }
 )
 
-    console.log(res.data)
-
-    alert('Subjects Saved Successfully')
-
-    showSubjectModal.value = false
-
-    await loadGrades()
+    if (res.data?.success) {
+      alert('Subjects Saved Successfully')
+      showSubjectModal.value = false
+      await loadGrades()
+    } else {
+      alert(res.data?.message || 'Failed To Save Subjects')
+    }
 
   } catch (err) {
 
@@ -1669,13 +1677,34 @@ const saveSubjectTeachers = async () => {
 }
 const saveHomework = async () => {
 
+  if (!activeAcademicYear.value?.id) {
+    alert('Please set an active academic year first')
+    return
+  }
+
+  if (!selectedGrade.value?.id || !selectedSection.value?.id) {
+    alert('Please select a grade and section')
+    return
+  }
+
+  if (!String(homeworkForm.value.title || '').trim()) {
+    alert('Please enter a homework title')
+    return
+  }
+
+  if (!homeworkForm.value.due_date) {
+    alert('Please select a due date')
+    return
+  }
+
   try {
 
-    const url = homeworkForm.value.id
+    const isEditing = Boolean(homeworkForm.value.id)
+    const url = isEditing
       ? `${BASE_API}/homework/update.php`
       : `${BASE_API}/homework/create.php`
 
-    await axios.post(url, {
+    const res = await axios.post(url, {
 
       id: homeworkForm.value.id || null,
 
@@ -1689,7 +1718,7 @@ const saveHomework = async () => {
         selectedSection.value.id,
 
       title:
-        homeworkForm.value.title,
+        String(homeworkForm.value.title).trim(),
 
       description:
         homeworkForm.value.description,
@@ -1702,24 +1731,32 @@ const saveHomework = async () => {
 
     })
 
-    alert(
-      homeworkForm.value.id
-        ? 'Homework Updated Successfully'
-        : 'Homework Added Successfully'
-    )
+    if (res.data?.success) {
+      alert(
+        isEditing
+          ? 'Homework Updated Successfully'
+          : 'Homework Added Successfully'
+      )
 
-    await loadHomework()
+      await loadHomework()
 
-    closeHomeworkModal()
+      closeHomeworkModal()
+    } else {
+      alert(
+        res.data?.message ||
+        (isEditing ? 'Failed To Update Homework' : 'Failed To Save Homework')
+      )
+    }
 
   } catch (err) {
 
     console.error(err)
 
     alert(
-      homeworkForm.value.id
+      err.response?.data?.message ||
+      (homeworkForm.value.id
         ? 'Failed To Update Homework'
-        : 'Failed To Save Homework'
+        : 'Failed To Save Homework')
     )
 
   }
@@ -1777,20 +1814,23 @@ const deleteHomework = async (id) => {
 
   try {
 
-    await axios.post(
+    const res = await axios.post(
       `${BASE_API}/homework/delete.php`,
       { id }
     )
 
-    await loadHomework()
-
-    alert('Homework deleted successfully')
+    if (res.data?.success) {
+      await loadHomework()
+      alert('Homework deleted successfully')
+    } else {
+      alert(res.data?.message || 'Failed to delete homework')
+    }
 
   } catch (err) {
 
     console.error(err)
 
-    alert('Failed to delete homework')
+    alert(err.response?.data?.message || 'Failed to delete homework')
 
   }
 
@@ -2039,24 +2079,27 @@ async function openSection(section) {
 const saveClass = async () => {
   try {
 
-    await axios.post(
-  `${BASE_API}/grades/assign_teacher.php`,
-  {
-    grade_id: selectedGrade.value.id,
-    section_id: selectedSection.value.id,
-    teacher_id:
-      selectedSection.value.classTeacherId
-  }
-)
+    const res = await axios.post(
+      `${BASE_API}/grades/assign_teacher.php`,
+      {
+        grade_id: selectedGrade.value.id,
+        section_id: selectedSection.value.id,
+        teacher_id:
+          selectedSection.value.classTeacherId
+      }
+    )
 
-    alert('Class Teacher Assigned Successfully')
-
-    await loadGrades()
+    if (res.data?.success) {
+      alert('Class Teacher Assigned Successfully')
+      await loadGrades()
+    } else {
+      alert(res.data?.message || 'Failed to save class teacher')
+    }
 
   } catch (err) {
 
     console.error(err)
-    alert('Failed to save class teacher')
+    alert(err.response?.data?.message || 'Failed to save class teacher')
 
   }
 }
@@ -2270,6 +2313,12 @@ const loadAcademicYears = async () => {
 
 // ==================== GRADE CRUD ====================
 function openAddGradeModal() {
+  if (sectionsList.value.length === 0) {
+    alert('Please add at least one section first.')
+    openAddSectionModal()
+    return
+  }
+
   gradeModalTitle.value = 'Add New Grade'
   gradeForm.value = { id: null, value: '', sections: [] }
   showGradeModal.value = true
@@ -2315,6 +2364,11 @@ const activeAcademicYear = computed(() => {
   ) || null
 })
 const saveGrade = async () => {
+  if (!activeAcademicYear.value?.id) {
+    alert('Please set an active academic year first')
+    return
+  }
+
   if (!gradeForm.value.value) {
     alert('Please enter a grade number')
     return
@@ -2326,41 +2380,38 @@ const saveGrade = async () => {
   }
 
   try {
-    if (gradeForm.value.id) {
-  // UPDATE
-  await axios.post(
-  `${BASE_API}/grades/update.php`,
-  {
-    id: gradeForm.value.id,
-    grade_name: `Grade ${gradeForm.value.value}`,
-    grade_value: gradeForm.value.value,
-    academic_year_id:
-      activeAcademicYear.value?.id,
-    section_ids:
-      gradeForm.value.sections
-  }
-)
-} else {
-  // CREATE
-  await axios.post(
-  `${BASE_API}/grades/create.php`,
-  {
-    grade_name: `Grade ${gradeForm.value.value}`,
-    grade_value: gradeForm.value.value,
-    academic_year_id:
-      activeAcademicYear.value?.id,
-    section_ids:
-      gradeForm.value.sections
-  }
-)
-}
+    const isEditing = Boolean(gradeForm.value.id)
+    const res = isEditing
+      ? await axios.post(
+          `${BASE_API}/grades/update.php`,
+          {
+            id: gradeForm.value.id,
+            grade_name: `Grade ${gradeForm.value.value}`,
+            grade_value: gradeForm.value.value,
+            academic_year_id: activeAcademicYear.value.id,
+            section_ids: gradeForm.value.sections
+          }
+        )
+      : await axios.post(
+          `${BASE_API}/grades/create.php`,
+          {
+            grade_name: `Grade ${gradeForm.value.value}`,
+            grade_value: gradeForm.value.value,
+            academic_year_id: activeAcademicYear.value.id,
+            section_ids: gradeForm.value.sections
+          }
+        )
 
-    await loadGrades()
-    closeGradeModal()
-    alert(gradeForm.value.id ? 'Grade updated successfully!' : 'Grade added successfully!')
+    if (res.data?.success) {
+      await loadGrades()
+      closeGradeModal()
+      alert(isEditing ? 'Grade updated successfully!' : 'Grade added successfully!')
+    } else {
+      alert(res.data?.message || 'Error saving grade')
+    }
   } catch (err) {
     console.error('Error saving grade:', err)
-    alert('Error saving grade')
+    alert(err.response?.data?.message || 'Error saving grade')
   }
 }
 
@@ -2370,15 +2421,20 @@ const deleteGrade = async (id) => {
   }
 
   try {
-    await axios.post(
-  `${BASE_API}/grades/delete.php`,
-  { id }
-)
-    await loadGrades()
-    alert('Grade deleted successfully!')
+    const res = await axios.post(
+      `${BASE_API}/grades/delete.php`,
+      { id }
+    )
+
+    if (res.data?.success) {
+      await loadGrades()
+      alert('Grade deleted successfully!')
+    } else {
+      alert(res.data?.message || 'Error deleting grade')
+    }
   } catch (err) {
     console.error('Error deleting grade:', err)
-    alert('Error deleting grade')
+    alert(err.response?.data?.message || 'Error deleting grade')
   }
 }
 
@@ -2400,43 +2456,45 @@ function openEditSectionModal(section) {
 }
 
 const saveSection = async () => {
-  if (!sectionForm.value.value) {
+  const sectionValue = String(sectionForm.value.value || '').trim()
+  if (!sectionValue) {
     alert('Please enter a section name')
     return
   }
 
   try {
-    if (sectionForm.value.id) {
-      // Update existing section
-     await axios.post(
-        `${BASE_API}/sections/update.php`,
-        {
-          id: sectionForm.value.id,
-          section_name:
-            `Section ${sectionForm.value.value}`,
-          section_value:
-            sectionForm.value.value
-        }
-      )
-    } else {
-      // Create new section
-      await axios.post(
-        `${BASE_API}/sections/create.php`,
-        {
-          section_name:
-            `Section ${sectionForm.value.value}`,
-          section_value:
-            sectionForm.value.value
-        }
-      )
-    }
+    const isEditing = Boolean(sectionForm.value.id)
+    const res = isEditing
+      ? await axios.post(
+          `${BASE_API}/sections/update.php`,
+          {
+            id: sectionForm.value.id,
+            section_name: `Section ${sectionValue}`,
+            section_value: sectionValue
+          }
+        )
+      : await axios.post(
+          `${BASE_API}/sections/create.php`,
+          {
+            section_name: `Section ${sectionValue}`,
+            section_value: sectionValue
+          }
+        )
 
-    await loadSections()
-    closeSectionModal()
-    alert(sectionForm.value.id ? 'Section updated successfully!' : 'Section added successfully!')
+    if (res.data?.success) {
+      await loadSections()
+      closeSectionModal()
+      alert(isEditing ? 'Section updated successfully!' : 'Section added successfully!')
+
+      if (!isEditing && gradesList.value.length === 0 && !showGradeModal.value) {
+        openAddGradeModal()
+      }
+    } else {
+      alert(res.data?.message || 'Error saving section')
+    }
   } catch (err) {
     console.error('Error saving section:', err)
-    alert('Error saving section')
+    alert(err.response?.data?.message || 'Error saving section')
   }
 }
 
@@ -2446,15 +2504,20 @@ const deleteSection = async (id) => {
   }
 
   try {
-    await axios.post(
-  `${BASE_API}/sections/delete.php`,
-  { id }
-)
-    await loadSections()
-    alert('Section deleted successfully!')
+    const res = await axios.post(
+      `${BASE_API}/sections/delete.php`,
+      { id }
+    )
+
+    if (res.data?.success) {
+      await loadSections()
+      alert('Section deleted successfully!')
+    } else {
+      alert(res.data?.message || 'Error deleting section')
+    }
   } catch (err) {
     console.error('Error deleting section:', err)
-    alert('Error deleting section')
+    alert(err.response?.data?.message || 'Error deleting section')
   }
 }
 
@@ -2474,7 +2537,7 @@ function closeSettingsModal() {
 // ==================== ACTIVE ACADEMIC YEAR ====================
 const activeAcademicYearName = computed(() => {
   const activeYear = academicYears.value.find(y => Number(y.is_active) === 1)
-  return activeYear?.academic_year || '2024-2025'
+  return activeYear?.academic_year || 'No Active Year'
 })
 
 // ==================== MOCK DATA FOR DEMO ====================
@@ -2538,26 +2601,115 @@ const getSectionStudentCount = (
   }).length
 }
 
-const getSubjectForClass = (day, period) => {
+const WEEKDAY_ORDER = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday'
+]
 
-  const row = timetable.value.find(
-    item =>
-      item.day_name === day &&
-      Number(item.period_no) === Number(period.period)
+const displayWeekDays = computed(() => {
+  const configured = Array.isArray(weekDays.value) ? [...weekDays.value] : []
+  const seen = new Set(configured.map(d => String(d || '').trim().toLowerCase()))
+
+  const extra = []
+  if (Array.isArray(timetable.value)) {
+    for (const row of timetable.value) {
+      const rawDay = String(row?.day_name || '').trim()
+      if (!rawDay || !row?.subject_name) continue
+      const key = rawDay.toLowerCase()
+      if (!seen.has(key)) {
+        seen.add(key)
+        extra.push(rawDay)
+      }
+    }
+  }
+
+  extra.sort((a, b) => {
+    const idxA = WEEKDAY_ORDER.indexOf(a.toLowerCase())
+    const idxB = WEEKDAY_ORDER.indexOf(b.toLowerCase())
+    return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB)
+  })
+
+  return [...configured, ...extra]
+})
+
+const displayPeriods = computed(() => {
+  const configured = Array.isArray(periods.value) ? [...periods.value] : []
+  const seen = new Set(
+    configured
+      .map(p => Number(p.period))
+      .filter(n => Number.isFinite(n) && n > 0)
   )
 
-  return row?.subject_name || ''
+  const extra = []
+  if (Array.isArray(timetable.value)) {
+    for (const row of timetable.value) {
+      const pNo = Number(row?.period_no)
+      if (!Number.isFinite(pNo) || pNo <= 0 || !row?.subject_name) continue
+      if (!seen.has(pNo)) {
+        seen.add(pNo)
+        extra.push({
+          period: pNo,
+          time: row.period_time || row.time || `Period ${pNo}`
+        })
+      }
+    }
+  }
+
+  return [...configured, ...extra].sort(
+    (a, b) => Number(a.period || 0) - Number(b.period || 0)
+  )
+})
+
+const getTimetableSlot = (day, period) => {
+  if (!Array.isArray(timetable.value)) return null
+
+  const normalizedDay = String(day || '').trim().toLowerCase()
+  const periodNo = Number(period?.period ?? period)
+  const matches = timetable.value.filter(
+    item =>
+      String(item.day_name || '').trim().toLowerCase() === normalizedDay &&
+      Number(item.period_no) === periodNo
+  )
+
+  if (!matches.length) return null
+
+  const activeMatches = activeAcademicYear.value?.id
+    ? matches.filter(
+        item => String(item.academic_year_id) === String(activeAcademicYear.value.id)
+      )
+    : []
+  const pool = activeMatches.length ? activeMatches : matches
+
+  const sorted = [...pool].sort((a, b) => {
+    const aTime = a.created_at ? Date.parse(a.created_at) || 0 : 0
+    const bTime = b.created_at ? Date.parse(b.created_at) || 0 : 0
+    if (bTime !== aTime) return bTime - aTime
+
+    const aHasTeacher = a.teacher_name || (a.teacher_id && String(a.teacher_id) !== '0') ? 1 : 0
+    const bHasTeacher = b.teacher_name || (b.teacher_id && String(b.teacher_id) !== '0') ? 1 : 0
+    return bHasTeacher - aHasTeacher
+  })
+
+  return sorted[0]
+}
+
+const getSubjectForClass = (day, period) => {
+  return getTimetableSlot(day, period)?.subject_name || ''
 }
 
 const getTeacherForClass = (day, period) => {
-
-  const row = timetable.value.find(
-    item =>
-      item.day_name === day &&
-      Number(item.period_no) === Number(period.period)
-  )
-
-  return row?.teacher_name || ''
+  const row = getTimetableSlot(day, period)
+  if (!row) return ''
+  if (row.teacher_name) return row.teacher_name
+  if (row.teacher_id && String(row.teacher_id) !== '0') {
+    return teachers.value.find(t => String(t.id) === String(row.teacher_id))?.name || ''
+  }
+  return ''
 }
 
 // ==================== LIFE CYCLE ====================
@@ -2571,7 +2723,11 @@ onMounted(async () => {
   await loadStudents()
   await loadSubjects()
 
-
+  if (sectionsList.value.length === 0) {
+    openAddSectionModal()
+  } else if (gradesList.value.length === 0) {
+    openAddGradeModal()
+  }
 
   console.log('Class Management mounted with real data')
 })
@@ -2584,7 +2740,7 @@ const showClassTestModal = ref(false)
 const classTestForm = ref({
     id: null,
     test_name: '',
-    subject_id: '',
+    subject: '',
     exam_date: '',
     start_time: '',
     duration: '',
@@ -2600,7 +2756,7 @@ function openClassTestModal() {
     classTestForm.value = {
         id: null,
         test_name: '',
-        subject_id: '',
+        subject: '',
         exam_date: '',
         start_time: '',
         duration: '',
@@ -2625,7 +2781,25 @@ function editClassTest(test) {
 }
 const saveClassTest = async () => {
 
-    console.log("Save button clicked");
+    if (!activeAcademicYear.value?.id) {
+        alert("Please set an active academic year first");
+        return;
+    }
+
+    if (!String(classTestForm.value.test_name || '').trim()) {
+        alert("Please enter test name");
+        return;
+    }
+
+    if (!String(classTestForm.value.subject || '').trim()) {
+        alert("Please enter subject name");
+        return;
+    }
+
+    if (!classTestForm.value.exam_date) {
+        alert("Please select exam date");
+        return;
+    }
 
     try {
 
@@ -2633,15 +2807,13 @@ const saveClassTest = async () => {
             ? `${BASE_API}/class_test/update.php`
             : `${BASE_API}/class_test/create.php`;
 
-        console.log(url);
-
         const res = await axios.post(url, {
             id: classTestForm.value.id,
             academic_year_id: activeAcademicYear.value.id,
             grade_id: selectedGrade.value.id,
             section_id: selectedSection.value.id,
-            test_name: classTestForm.value.test_name,
-            subject: classTestForm.value.subject,
+            test_name: String(classTestForm.value.test_name).trim(),
+            subject: String(classTestForm.value.subject).trim(),
             exam_date: classTestForm.value.exam_date,
             start_time: classTestForm.value.start_time,
             duration: classTestForm.value.duration,
@@ -2650,16 +2822,18 @@ const saveClassTest = async () => {
             instructions: classTestForm.value.instructions
         });
 
-        console.log(res.data);
-
-        alert("Saved Successfully");
-        await loadClassTests()
-
-        closeClassTestModal();
+        if (res.data?.success) {
+            alert("Saved Successfully");
+            await loadClassTests()
+            closeClassTestModal();
+        } else {
+            alert(res.data?.message || "Failed to save class test");
+        }
 
     } catch (err) {
 
         console.error(err);
+        alert(err.response?.data?.message || "Failed to save class test");
 
     }
 

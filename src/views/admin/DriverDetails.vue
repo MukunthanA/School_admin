@@ -155,22 +155,30 @@ async function saveDriver() {
   ? 'update_driver.php'
   : 'add_driver.php'
 
-const response = await fetch(
-  `${BASE_API}/transport/${api}`,
-  {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(form.value)
-  }
-)
+  try {
+    const response = await fetch(
+      `${BASE_API}/transport/${api}`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(form.value)
+      }
+    )
 
-  const result = await response.json()
+    const result = await response.json()
 
-  if (result.success) {
-    await loadDrivers()
-    closeModal()
+    if (result.success) {
+      await loadDrivers()
+      closeModal()
+      alert('Saved Successfully')
+    } else {
+      alert(result.message || 'Save Failed')
+    }
+  } catch (error) {
+    console.error(error)
+    alert('API Error')
   }
 }
 async function deleteDriver(id) {
@@ -179,23 +187,31 @@ async function deleteDriver(id) {
     return
   }
 
-  const response = await fetch(
-  `${BASE_API}/transport/delete_driver.php`,
-  {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      id
-    })
-  }
-)
+  try {
+    const response = await fetch(
+      `${BASE_API}/transport/delete_driver.php`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          id
+        })
+      }
+    )
 
-  const result = await response.json()
+    const result = await response.json()
 
-  if (result.success) {
-    await loadDrivers()
+    if (result.success) {
+      await loadDrivers()
+      alert('Driver Deleted Successfully')
+    } else {
+      alert(result.message || 'Delete Failed')
+    }
+  } catch (error) {
+    console.error(error)
+    alert('Delete API Error')
   }
 }
 

@@ -1734,6 +1734,11 @@ async function saveAllMarks() {
         'Results saved successfully'
       )
 
+    } else {
+      alert(
+        res.data?.message ||
+        'Failed to save results'
+      )
     }
 
   } catch (err) {

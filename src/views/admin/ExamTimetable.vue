@@ -927,12 +927,21 @@ const deleteExamType = async (id) => {
   if (!confirm('Delete this Exam Type?'))
     return
 
-   await axios.post(
+  try {
+    const res = await axios.post(
       `${BASE_API}/exam_types/delete.php`,
       { id }
     )
 
-  loadExamTypes()
+    if (res.data?.success) {
+      loadExamTypes()
+    } else {
+      alert(res.data?.message || 'Failed to delete Exam Type')
+    }
+  } catch (err) {
+    console.error(err)
+    alert('Failed to delete Exam Type')
+  }
 
 }
 const loadExamTypes = async () => {
@@ -971,26 +980,34 @@ if (examExists) {
 }
 
   if(!newExamType.value.trim()){
+    alert('Please enter an Exam Type')
     return
   }
 
 
 
-const res = await axios.post(
-  `${BASE_API}/exam_types/create.php`,
-  {
-    exam_name: newExamType.value
-  }
-)
+  try {
+    const res = await axios.post(
+      `${BASE_API}/exam_types/create.php`,
+      {
+        exam_name: newExamType.value.trim()
+      }
+    )
 
-  if(res.data.success){
+    if(res.data.success){
 
-    newExamType.value=''
+      newExamType.value=''
 
-    showExamTypeModal.value=false
+      showExamTypeModal.value=false
 
-    loadExamTypes()
+      loadExamTypes()
 
+    } else {
+      alert(res.data?.message || 'Failed to add Exam Type')
+    }
+  } catch (err) {
+    console.error(err)
+    alert('Failed to add Exam Type')
   }
 
 }
@@ -1613,11 +1630,14 @@ const updateExamType = async () => {
       showEditExamTypeModal.value = false
 
       await loadExamTypes()
+    } else {
+      alert(res.data?.message || 'Failed to update Exam Type')
     }
 
   } catch(err){
 
     console.error(err)
+    alert('Failed to update Exam Type')
 
   }
 

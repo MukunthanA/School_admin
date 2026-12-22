@@ -24,7 +24,34 @@ function getAdminHeaders() {
   };
 }
 
+function isBusAuthContext(router, requestUrl) {
+  const url = String(requestUrl || "");
+  if (url.includes("/transport/bus_login.php")) {
+    return true;
+  }
+  const currentPath = router?.currentRoute?.value?.path || "";
+  return currentPath === "/bus-login" || currentPath === "/bus-attendance";
+}
+
+function shouldAttachAdminHeaders(router, requestUrl) {
+  if (!isBaseApiUrl(requestUrl)) return false;
+  if (String(requestUrl || "").includes("/transport/bus_login.php")) {
+    return false;
+  }
+  const currentPath = router?.currentRoute?.value?.path || "";
+  if (currentPath === "/bus-login") {
+    return false;
+  }
+  if (currentPath === "/bus-attendance" && localStorage.getItem("bus_token")) {
+    return false;
+  }
+  return true;
+}
+
 function clearAdminSession(router, requestUrl) {
+  if (isBusAuthContext(router, requestUrl)) {
+    return;
+  }
   if (String(requestUrl || "").includes("/auth/login.php")) {
     return;
   }
@@ -52,7 +79,7 @@ export function setupAdminApiAuth(router) {
   axios.interceptors.request.use((config) => {
     const fullUrl = resolveAxiosUrl(config);
 
-    if (isBaseApiUrl(fullUrl)) {
+    if (shouldAttachAdminHeaders(router, fullUrl)) {
       const authHeaders = getAdminHeaders();
       if (authHeaders) {
         config.headers = config.headers || {};
@@ -86,7 +113,7 @@ export function setupAdminApiAuth(router) {
       const url = typeof input === "string" ? input : input?.url;
       let nextInit = init;
 
-      if (isBaseApiUrl(url)) {
+      if (shouldAttachAdminHeaders(router, url)) {
         const authHeaders = getAdminHeaders();
         if (authHeaders) {
           const mergedHeaders = new Headers(

@@ -49,6 +49,7 @@ import InventoryBilling from '../views/admin/InventoryBilling.vue'
 import InventoryMobileScanner from '../views/admin/InventoryMobileScanner.vue'
 import BusRepresentativeLogin from '../views/admin/BusRepresentativeLogin.vue'
 import BusRepresentativeAttendance from '../views/admin/BusRepresentativeAttendance.vue'
+import StudentBusTracking from '../views/admin/StudentBusTracking.vue'
 import ParentAdmissionForm from '../views/admin/ParentAdmissionForm.vue'
 const routes = [
 
@@ -73,6 +74,12 @@ const routes = [
     meta: {
       requiresBusAuth: true
     }
+  },
+
+  {
+    path: '/bus-tracking',
+    name: 'StudentBusTracking',
+    component: StudentBusTracking
   },
 
 {
@@ -492,8 +499,15 @@ router.beforeEach((to, from, next) => {
   const isLoggedIn =
     localStorage.getItem("adminLoggedIn") === "true" &&
     Boolean(localStorage.getItem("admin_token"))
-  const isBusLoggedIn =
-    localStorage.getItem("busRepLoggedIn") === "true"
+  let hasValidBusSession = false
+  if (localStorage.getItem("busRepLoggedIn") === "true") {
+    try {
+      const busSession = JSON.parse(localStorage.getItem("busRepSession") || "null")
+      hasValidBusSession = Boolean(busSession && busSession.id)
+    } catch {
+      hasValidBusSession = false
+    }
+  }
 
   if (
     to.meta.requiresAuth &&
@@ -504,9 +518,12 @@ router.beforeEach((to, from, next) => {
 
   } else if (
     to.meta.requiresBusAuth &&
-    !isBusLoggedIn
+    !hasValidBusSession
   ) {
 
+    localStorage.removeItem("busRepLoggedIn")
+    localStorage.removeItem("busRepSession")
+    localStorage.removeItem("bus_token")
     next("/bus-login")
 
   } else {

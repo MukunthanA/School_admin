@@ -892,48 +892,75 @@ async function deleteUniform(id) {
   if (!confirm('Delete this uniform type?'))
     return
 
-  await axios.post(
-    `${API}/item-types/delete.php`,
-    { id }
-  )
+  try {
+    const res = await axios.post(
+      `${API}/item-types/delete.php`,
+      { id }
+    )
 
-  await loadUniformTypes()
+    if (res.data?.success) {
+      await loadUniformTypes()
+    } else {
+      alert(res.data?.message || 'Delete failed')
+    }
+  } catch (err) {
+    console.error(err)
+    alert(err.response?.data?.message || 'Delete failed')
+  }
 }
 
 async function deleteAccessory(id) {
   if (!confirm('Delete this accessory type?'))
     return
 
-  await axios.post(
-    `${API}/item-types/delete.php`,
-    { id }
-  )
+  try {
+    const res = await axios.post(
+      `${API}/item-types/delete.php`,
+      { id }
+    )
 
-  await loadAccessoryTypes()
+    if (res.data?.success) {
+      await loadAccessoryTypes()
+    } else {
+      alert(res.data?.message || 'Delete failed')
+    }
+  } catch (err) {
+    console.error(err)
+    alert(err.response?.data?.message || 'Delete failed')
+  }
 }
 
 async function saveItemType() {
+  if (!String(typeForm.value.item_name || '').trim()) {
+    alert('Item name is required')
+    return
+  }
+
   try {
 
-    await axios.post(
+    const res = await axios.post(
       `${API}/item-types/save.php`,
       {
         id: typeForm.value.id,
         category: formCategory.value,
-        item_name: typeForm.value.item_name,
+        item_name: String(typeForm.value.item_name).trim(),
         gender: typeForm.value.gender,
         grade_range: typeForm.value.grade_range
       }
     )
 
-    showTypeFormModal.value = false
+    if (res.data?.success) {
+      showTypeFormModal.value = false
 
-    await loadUniformTypes()
-    await loadAccessoryTypes()
+      await loadUniformTypes()
+      await loadAccessoryTypes()
+    } else {
+      alert(res.data?.message || 'Save failed')
+    }
 
   } catch (err) {
     console.error(err)
-    alert('Save failed')
+    alert(err.response?.data?.message || 'Save failed')
   }
 }
 async function loadData() {
@@ -1248,50 +1275,61 @@ async function saveCopies(category) {
 
     const newCopies = []
 
-    for (let i = 0; i < booksBatch.value.quantity; i++) {
+    try {
+      for (let i = 0; i < booksBatch.value.quantity; i++) {
 
-      const copy = {
-        id: Date.now() + i,
-        copyIdDisplay: newIds[i],
-        qrText: newIds[i],
-        category: 'Books',
-        itemName: booksBatch.value.itemName,
-        gradeOrType: grade,
-        unitPrice,
-        dateAdded,
-        timeAdded,
-        issued: false,
-        remarks: booksBatch.value.remarks
-      }
-
-      await axios.post(
-        `${API}/save.php`,
-        {
-          category: 'books',
-          copy_id: newIds[i],
-          item_name: booksBatch.value.itemName,
-          grade_or_type: grade,
-          unit_price: unitPrice,
+        const copy = {
+          id: Date.now() + i,
+          copyIdDisplay: newIds[i],
+          qrText: newIds[i],
+          category: 'Books',
+          itemName: booksBatch.value.itemName,
+          gradeOrType: grade,
+          unitPrice,
+          dateAdded,
+          timeAdded,
+          issued: false,
           remarks: booksBatch.value.remarks
         }
-      )
 
-      books.value.push(copy)
-      newCopies.push(copy)
+        const res = await axios.post(
+          `${API}/save.php`,
+          {
+            category: 'books',
+            copy_id: newIds[i],
+            item_name: booksBatch.value.itemName,
+            grade_or_type: grade,
+            unit_price: unitPrice,
+            remarks: booksBatch.value.remarks
+          }
+        )
+
+        if (!res.data?.success) {
+          alert(res.data?.message || 'Failed to add books')
+          await loadData()
+          return
+        }
+
+        books.value.push(copy)
+        newCopies.push(copy)
+      }
+
+      booksBatch.value = {
+        itemName: '',
+        grade: 'Grade 6',
+        quantity: 1,
+        totalPrice: 0,
+        idPrefix: '',
+        remarks: ''
+      }
+
+      await loadData()
+
+      alert('Books added successfully')
+    } catch (err) {
+      console.error(err)
+      alert(err.response?.data?.message || 'Failed to add books')
     }
-
-    booksBatch.value = {
-      itemName: '',
-      grade: 'Grade 6',
-      quantity: 1,
-      totalPrice: 0,
-      idPrefix: '',
-      remarks: ''
-    }
-
-    await loadData()
-
-    alert('Books added successfully')
 
     return
   }
@@ -1330,54 +1368,65 @@ async function saveCopies(category) {
 
     const newCopies = []
 
-    for (let i = 0; i < uniformsBatch.value.quantity; i++) {
+    try {
+      for (let i = 0; i < uniformsBatch.value.quantity; i++) {
 
-      const copy = {
-        id: Date.now() + i,
-        copyIdDisplay: newIds[i],
-        qrText: newIds[i],
-        category: 'Uniforms',
-        itemName: selectedItem.item_name,
-        gender: selectedItem.gender,
-        gradeRange: selectedItem.grade_range,
-        fabricLength: uniformsBatch.value.fabricLength,
-        unitPrice,
-        dateAdded,
-        timeAdded,
-        issued: false,
-        remarks: uniformsBatch.value.remarks
-      }
-
-      await axios.post(
-        `${API}/save.php`,
-        {
-          category: 'uniforms',
-          copy_id: newIds[i],
-          item_name: selectedItem.item_name,
+        const copy = {
+          id: Date.now() + i,
+          copyIdDisplay: newIds[i],
+          qrText: newIds[i],
+          category: 'Uniforms',
+          itemName: selectedItem.item_name,
           gender: selectedItem.gender,
-          grade_range: selectedItem.grade_range,
-          fabric_length: uniformsBatch.value.fabricLength,
-          unit_price: unitPrice,
+          gradeRange: selectedItem.grade_range,
+          fabricLength: uniformsBatch.value.fabricLength,
+          unitPrice,
+          dateAdded,
+          timeAdded,
+          issued: false,
           remarks: uniformsBatch.value.remarks
         }
-      )
 
-      uniforms.value.push(copy)
-      newCopies.push(copy)
+        const res = await axios.post(
+          `${API}/save.php`,
+          {
+            category: 'uniforms',
+            copy_id: newIds[i],
+            item_name: selectedItem.item_name,
+            gender: selectedItem.gender,
+            grade_range: selectedItem.grade_range,
+            fabric_length: uniformsBatch.value.fabricLength,
+            unit_price: unitPrice,
+            remarks: uniformsBatch.value.remarks
+          }
+        )
+
+        if (!res.data?.success) {
+          alert(res.data?.message || 'Failed to add uniforms')
+          await loadData()
+          return
+        }
+
+        uniforms.value.push(copy)
+        newCopies.push(copy)
+      }
+
+      uniformsBatch.value = {
+        itemName: '',
+        fabricLength: 2.5,
+        quantity: 1,
+        totalPrice: 0,
+        idPrefix: '',
+        remarks: ''
+      }
+
+      await loadData()
+
+      alert('Uniforms added successfully')
+    } catch (err) {
+      console.error(err)
+      alert(err.response?.data?.message || 'Failed to add uniforms')
     }
-
-    uniformsBatch.value = {
-      itemName: '',
-      fabricLength: 2.5,
-      quantity: 1,
-      totalPrice: 0,
-      idPrefix: '',
-      remarks: ''
-    }
-
-    await loadData()
-
-    alert('Uniforms added successfully')
 
     return
   }
@@ -1414,50 +1463,61 @@ async function saveCopies(category) {
 
     const newCopies = []
 
-    for (let i = 0; i < accessoriesBatch.value.quantity; i++) {
+    try {
+      for (let i = 0; i < accessoriesBatch.value.quantity; i++) {
 
-      const copy = {
-        id: Date.now() + i,
-        copyIdDisplay: newIds[i],
-        qrText: newIds[i],
-        category: 'Accessories',
-        itemName: accessoriesBatch.value.itemName,
-        size: accessoriesBatch.value.size,
-        unitPrice,
-        dateAdded,
-        timeAdded,
-        issued: false,
-        remarks: accessoriesBatch.value.remarks
-      }
-
-      await axios.post(
-        `${API}/save.php`,
-        {
-          category: 'accessories',
-          copy_id: newIds[i],
-          item_name: accessoriesBatch.value.itemName,
+        const copy = {
+          id: Date.now() + i,
+          copyIdDisplay: newIds[i],
+          qrText: newIds[i],
+          category: 'Accessories',
+          itemName: accessoriesBatch.value.itemName,
           size: accessoriesBatch.value.size,
-          unit_price: unitPrice,
+          unitPrice,
+          dateAdded,
+          timeAdded,
+          issued: false,
           remarks: accessoriesBatch.value.remarks
         }
-      )
 
-      accessories.value.push(copy)
-      newCopies.push(copy)
+        const res = await axios.post(
+          `${API}/save.php`,
+          {
+            category: 'accessories',
+            copy_id: newIds[i],
+            item_name: accessoriesBatch.value.itemName,
+            size: accessoriesBatch.value.size,
+            unit_price: unitPrice,
+            remarks: accessoriesBatch.value.remarks
+          }
+        )
+
+        if (!res.data?.success) {
+          alert(res.data?.message || 'Failed to add accessories')
+          await loadData()
+          return
+        }
+
+        accessories.value.push(copy)
+        newCopies.push(copy)
+      }
+
+      accessoriesBatch.value = {
+        itemName: '',
+        size: 'One Size',
+        quantity: 1,
+        totalPrice: 0,
+        idPrefix: '',
+        remarks: ''
+      }
+
+      await loadData()
+
+      alert('Accessories added successfully')
+    } catch (err) {
+      console.error(err)
+      alert(err.response?.data?.message || 'Failed to add accessories')
     }
-
-    accessoriesBatch.value = {
-      itemName: '',
-      size: 'One Size',
-      quantity: 1,
-      totalPrice: 0,
-      idPrefix: '',
-      remarks: ''
-    }
-
-    await loadData()
-
-    alert('Accessories added successfully')
 
     return
   }

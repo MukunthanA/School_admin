@@ -2609,17 +2609,26 @@ const convertStudentPayload = (student) => ({
 
 const updateStudent = async () => {
 
-  await axios.post(
-    `${BASE_API}/students/update.php`,
-    {
-      ...convertStudentPayload(editStudentData.value)
+  try {
+    const res = await axios.post(
+      `${BASE_API}/students/update.php`,
+      {
+        ...convertStudentPayload(editStudentData.value)
+      }
+    )
+
+    if (res.data?.success) {
+      alert('Student updated successfully')
+
+      await loadStudent()
+      closeEditModal()
+    } else {
+      alert(res.data?.message || 'Failed to update student')
     }
-  )
-
-  alert('Student updated successfully')
-
-  await loadStudent()
-  closeEditModal()
+  } catch (err) {
+    console.error(err)
+    alert(err.response?.data?.message || 'Failed to update student')
+  }
 }
 
 const deleteStudent = async (id) => {
@@ -2700,19 +2709,27 @@ const discountForm = ref({
 
 const saveStudentDiscount = async () => {
 
-  await axios.post(
-    `${BASE_API}/students/update_discount.php`,
-    {
-      student_id: selectedStudent.value.id,
-      amount: discountForm.value.amount,
-      assigned_by: discountForm.value.assigned_by,
-      reason: discountForm.value.reason
+  try {
+    const res = await axios.post(
+      `${BASE_API}/students/update_discount.php`,
+      {
+        student_id: selectedStudent.value.id,
+        amount: discountForm.value.amount,
+        assigned_by: discountForm.value.assigned_by,
+        reason: discountForm.value.reason
+      }
+    )
+
+    if (res.data?.success) {
+      showDiscountModal.value = false
+      await loadStudentFees(selectedStudent.value.id)
+    } else {
+      alert(res.data?.message || 'Failed to update discount')
     }
-  )
-
-  showDiscountModal.value = false
-
-  await loadStudentFees(selectedStudent.value.id)
+  } catch (err) {
+    console.error(err)
+    alert(err.response?.data?.message || 'Failed to update discount')
+  }
 }
 
 const showFeeEditModal = ref(false)
@@ -2753,7 +2770,7 @@ const saveFeeEdit = async () => {
 
   try {
 
-    await axios.post(
+    const res = await axios.post(
       `${BASE_API}/fees/update_student_fee.php`,
       {
         student_id: selectedStudent.value.id,
@@ -2764,31 +2781,48 @@ const saveFeeEdit = async () => {
       }
     )
 
-    alert("Fee Updated Successfully");
+    if (res.data?.success) {
+      alert("Fee Updated Successfully");
 
-    showFeeEditModal.value = false;
+      showFeeEditModal.value = false;
 
-    await loadStudentFees(selectedStudent.value.id);
+      await loadStudentFees(selectedStudent.value.id);
+    } else {
+      alert(res.data?.message || "Failed to update fee");
+    }
 
   } catch (e) {
 
     console.error(e);
 
-    alert("Failed to update fee");
+    alert(e.response?.data?.message || "Failed to update fee");
   }
 };
 
 // ==================== ACHIEVEMENTS / COMPLAINTS ====================
 const saveStudentRecords = async () => {
 
-  await axios.post(
-    `${BASE_API}/students/save-student-records.php`,
-    {
-      student_id: selectedStudent.value.id,
-      achievements: selectedStudent.value.achievements || [],
-      complaints: selectedStudent.value.complaints || []
+  try {
+    const res = await axios.post(
+      `${BASE_API}/students/save-student-records.php`,
+      {
+        student_id: selectedStudent.value.id,
+        achievements: selectedStudent.value.achievements || [],
+        complaints: selectedStudent.value.complaints || []
+      }
+    )
+
+    if (!res.data?.success) {
+      alert(res.data?.message || 'Failed to save student records')
+      return false
     }
-  )
+
+    return true
+  } catch (error) {
+    console.error(error)
+    alert(error.response?.data?.message || 'Failed to save student records')
+    return false
+  }
 }
 
 const saveAchievementsToDatabase = async () => {
@@ -2804,11 +2838,17 @@ const saveAchievementsToDatabase = async () => {
       }
     )
 
+    if (!response.data?.success) {
+      alert(response.data?.message || 'Failed to save achievements')
+      return false
+    }
+
     return true
 
   } catch (error) {
 
     console.error(error)
+    alert(error.response?.data?.message || 'Failed to save achievements')
 
     return false
 

@@ -880,6 +880,8 @@ const saveExpense = async () => {
       }
       showExpenseModal.value = false
       alert('Expense Added')
+    } else {
+      alert(res.data?.message || 'Save Failed')
     }
   } catch(err) {
     console.error(err)

@@ -945,7 +945,7 @@ import {
   onBeforeUnmount
 } from 'vue'
 import axios from 'axios'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 
@@ -1148,8 +1148,14 @@ const tabs = [
   { key: 'fees', label: 'Fee Management', icon: 'fas fa-money-bill-wave' }
 ]
 
+const route = useRoute()
+const router = useRouter()
+
 // Active Tab
-const activeTab = ref('school')
+const initialTab = ['school', 'academic', 'fees'].includes(String(route.query.tab || ''))
+  ? String(route.query.tab)
+  : 'school'
+const activeTab = ref(initialTab)
 // =====================================================
 // ACADEMIC YEAR MANAGEMENT
 // =====================================================
@@ -1230,13 +1236,38 @@ const loadAcademicYears = async () => {
 // =====================================================
 
 const openAcademicYearModal = () => {
+  const hasActiveYear = academicYears.value.some(
+    year => Number(year.is_active) === 1
+  )
 
   academicYearForm.value = {
     academic_year: '',
-    is_active: false
+    is_active: !hasActiveYear
   }
 
   showAcademicYearModal.value = true
+}
+
+const redirectToClassManagementIfEmpty = async () => {
+  try {
+    const [sectionsRes, gradesRes] = await Promise.all([
+      axios.get(`${BASE_API}/sections/list.php`),
+      axios.get(`${BASE_API}/grades/list.php`)
+    ])
+
+    const sections = Array.isArray(sectionsRes.data?.data)
+      ? sectionsRes.data.data
+      : (Array.isArray(sectionsRes.data) ? sectionsRes.data : [])
+    const grades = Array.isArray(gradesRes.data?.data)
+      ? gradesRes.data.data
+      : (Array.isArray(gradesRes.data) ? gradesRes.data : [])
+
+    if (sections.length === 0 || grades.length === 0) {
+      router.push('/class-management')
+    }
+  } catch (err) {
+    console.error('Error checking class setup status:', err)
+  }
 }
 
 
@@ -1351,6 +1382,8 @@ const addAcademicYear = async () => {
 
     if (response.data.success) {
 
+      const wasActivated = Boolean(academicYearForm.value.is_active)
+
       showAcademicYearModal.value = false
 
       academicYearForm.value = {
@@ -1360,10 +1393,16 @@ const addAcademicYear = async () => {
 
       await loadAcademicYears()
 
+      window.dispatchEvent(new CustomEvent('academic-year-updated'))
+
       showToast(
         'Academic year added successfully',
         'success'
       )
+
+      if (wasActivated || academicYears.value.some(y => Number(y.is_active) === 1)) {
+        await redirectToClassManagementIfEmpty()
+      }
 
     } else {
 
@@ -1424,6 +1463,8 @@ const setAcademicYearActive = async (year) => {
 
       await loadAcademicYears()
 
+      window.dispatchEvent(new CustomEvent('academic-year-updated'))
+
       settings.value.academicYear =
         year.academic_year
 
@@ -1433,6 +1474,8 @@ const setAcademicYearActive = async (year) => {
         `${year.academic_year} is now active`,
         'success'
       )
+
+      await redirectToClassManagementIfEmpty()
 
     } else {
 
@@ -1765,6 +1808,19 @@ const loadSettings = async () => {
 
 // Save All Settings
 const saveAllSettings = async () => {
+  if (activeTab.value === 'school' || dirtySections.value.school) {
+    if (!String(settings.value.schoolName || '').trim()) {
+      showToast('Please enter School Name', 'error')
+      activeTab.value = 'school'
+      return
+    }
+    if (!String(settings.value.schoolKey || '').trim()) {
+      showToast('Please enter Student ID Key', 'error')
+      activeTab.value = 'school'
+      return
+    }
+  }
+
   try {
     const payload = {
       ...settings.value,
@@ -1787,26 +1843,22 @@ const saveAllSettings = async () => {
       // Save to localStorage as backup
       localStorage.setItem('school_settings', JSON.stringify(payload))
 
-      showToast('All settings saved successfully!')
+      const hasActiveYear = academicYears.value.some(
+        year => Number(year.is_active) === 1
+      )
+
+      if (!hasActiveYear) {
+        activeTab.value = 'academic'
+        showToast('School details saved! Now add and activate your Academic Year.', 'success')
+      } else {
+        showToast('All settings saved successfully!')
+      }
     } else {
       showToast(response.data.message || 'Failed to save settings', 'error')
     }
   } catch (error) {
     console.error('Error saving settings:', error)
-    // Fallback to localStorage
-    const payload = {
-      ...settings.value,
-      gradingScale: gradingScale.value,
-      lastSaved: new Date().toISOString()
-    }
-    localStorage.setItem('school_settings', JSON.stringify(payload))
-    dirtySections.value = {
-      school: false,
-      academic: false,
-      fees: false
-    }
-    lastSaved.value = new Date().toISOString()
-    showToast('Settings saved locally (API connection failed)', 'warning')
+    showToast(error.response?.data?.message || 'Failed to save settings', 'error')
   }
 }
 
@@ -1900,7 +1952,7 @@ const saveAllFees = async () => {
 
   try {
     for (const fee of feeStructures.value) {
-      await axios.post(
+      const res = await axios.post(
         `${BASE_API}/fees/save_fee_structure.php`,
         {
           grade_id: fee.grade_id,
@@ -1913,6 +1965,11 @@ const saveAllFees = async () => {
           annual_fee: fee.annual_fee
         }
       )
+
+      if (!res.data?.success) {
+        showToast(res.data?.message || 'Failed to save fee structures', 'error')
+        return
+      }
     }
 
     showToast('Fee structures saved successfully!', 'success')
@@ -1932,7 +1989,15 @@ watch(activeTab, (tab) => {
   }
 })
 
-const router = useRouter()
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (['school', 'academic', 'fees'].includes(String(tab || ''))) {
+      activeTab.value = String(tab)
+    }
+  }
+)
+
 const parentAdmissionUrl = computed(() => resolveAppUrl(router, '/parent-admission'))
 const qrAdmissionDataUrl = ref('')
 const qrToggleSaving = ref(false)

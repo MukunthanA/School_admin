@@ -2852,6 +2852,10 @@ const gradesList = ref([])
 
 const saveGrade = async () => {
 
+  if (!gradeForm.value.value) {
+    return alert('Please enter a grade number')
+  }
+
   if (!gradeForm.value.sections.length) {
     return alert('Select at least one section')
   }
@@ -2861,35 +2865,53 @@ const saveGrade = async () => {
     return
   }
 
-  await axios.post(
-  `${BASE_API}/grades/create.php`,
-  {
-    grade_name: `Grade ${gradeForm.value.value}`,
-    grade_value: gradeForm.value.value,
-    section_ids: gradeForm.value.sections
-  }
-)
+  try {
+    const res = await axios.post(
+      `${BASE_API}/grades/create.php`,
+      {
+        grade_name: `Grade ${gradeForm.value.value}`,
+        grade_value: gradeForm.value.value,
+        section_ids: gradeForm.value.sections
+      }
+    )
 
-  await loadGrades()
-  closeGradeModal()
+    if (res.data?.success) {
+      await loadGrades()
+      closeGradeModal()
+    } else {
+      alert(res.data?.message || 'Failed to save grade')
+    }
+  } catch (err) {
+    console.error(err)
+    alert(err.response?.data?.message || 'Failed to save grade')
+  }
 }
 
 
 
 const updateGrade = async () => {
 
-  await axios.post(
-  `${BASE_API}/grades/update.php`,
-  {
-    id: gradeForm.value.id,
-    grade_name: `Grade ${gradeForm.value.value}`,
-    grade_value: gradeForm.value.value,
-    section_ids: gradeForm.value.sections
-  }
-)
+  try {
+    const res = await axios.post(
+      `${BASE_API}/grades/update.php`,
+      {
+        id: gradeForm.value.id,
+        grade_name: `Grade ${gradeForm.value.value}`,
+        grade_value: gradeForm.value.value,
+        section_ids: gradeForm.value.sections
+      }
+    )
 
-  await loadGrades()
-  closeGradeModal()
+    if (res.data?.success) {
+      await loadGrades()
+      closeGradeModal()
+    } else {
+      alert(res.data?.message || 'Failed to update grade')
+    }
+  } catch (err) {
+    console.error(err)
+    alert(err.response?.data?.message || 'Failed to update grade')
+  }
 }
 
 const loadGrades = async () => {
@@ -3072,7 +3094,8 @@ const showSectionModal = ref(false), sectionModalTitle = ref(''), sectionForm = 
 
 const saveSection = async () => {
 
-  if (!sectionForm.value.value.trim()) {
+  const sectionValue = String(sectionForm.value.value || '').trim()
+  if (!sectionValue) {
     return alert("Enter Section")
   }
 
@@ -3081,31 +3104,50 @@ const saveSection = async () => {
     return
   }
 
-  await axios.post(
-    `${BASE_API}/sections/create.php`,
-    {
-      section_name: `Section ${sectionForm.value.value}`,
-      section_value: sectionForm.value.value
-    }
-  )
+  try {
+    const res = await axios.post(
+      `${BASE_API}/sections/create.php`,
+      {
+        section_name: `Section ${sectionValue}`,
+        section_value: sectionValue
+      }
+    )
 
-  await loadSections()
-  closeSectionModal()
+    if (res.data?.success) {
+      await loadSections()
+      closeSectionModal()
+    } else {
+      alert(res.data?.message || 'Failed to save section')
+    }
+  } catch (err) {
+    console.error(err)
+    alert(err.response?.data?.message || 'Failed to save section')
+  }
 }
 
 const updateSection = async () => {
 
-  await axios.post(
-    `${BASE_API}/sections/update.php`,
-    {
-      id: sectionForm.value.id,
-      section_name: `Section ${sectionForm.value.value}`,
-      section_value: sectionForm.value.value
-    }
-  )
+  const sectionValue = String(sectionForm.value.value || '').trim()
+  try {
+    const res = await axios.post(
+      `${BASE_API}/sections/update.php`,
+      {
+        id: sectionForm.value.id,
+        section_name: `Section ${sectionValue}`,
+        section_value: sectionValue
+      }
+    )
 
-  await loadSections()
-  closeSectionModal()
+    if (res.data?.success) {
+      await loadSections()
+      closeSectionModal()
+    } else {
+      alert(res.data?.message || 'Failed to update section')
+    }
+  } catch (err) {
+    console.error(err)
+    alert(err.response?.data?.message || 'Failed to update section')
+  }
 }
 
 const closeSectionModal = () => { showSectionModal.value = false }
@@ -4061,52 +4103,65 @@ const updateStudent = async () => {
     s => s.id === editStudentData.value.id
   )
 
-  if (
-    originalStudent &&
-    originalStudent.academicYear !== editStudentData.value.academicYear
-  ) {
+  try {
+    if (
+      originalStudent &&
+      originalStudent.academicYear !== editStudentData.value.academicYear
+    ) {
 
-    const duplicate = students.value.find(
-      s =>
-        s.name?.trim().toLowerCase() ===
-        editStudentData.value.name?.trim().toLowerCase() &&
-        s.academicYear === editStudentData.value.academicYear
-    )
-
-    if (duplicate) {
-      alert(
-        `Student already exists for Academic Year ${editStudentData.value.academicYear}`
+      const duplicate = students.value.find(
+        s =>
+          s.name?.trim().toLowerCase() ===
+          editStudentData.value.name?.trim().toLowerCase() &&
+          s.academicYear === editStudentData.value.academicYear
       )
+
+      if (duplicate) {
+        alert(
+          `Student already exists for Academic Year ${editStudentData.value.academicYear}`
+        )
+        return
+      }
+
+      const res = await axios.post(
+        `${BASE_API}/students/create.php`,
+        {
+          ...convertStudentPayload(editStudentData.value)
+        }
+      )
+
+      if (res.data?.success) {
+        alert(
+          `New academic year record created successfully`
+        )
+
+        await loadStudents()
+        closeEditModal()
+      } else {
+        alert(res.data?.message || 'Failed to create academic year record')
+      }
       return
     }
 
-    await axios.post(
-  `${BASE_API}/students/create.php`,
-  {
-    ...convertStudentPayload(editStudentData.value)
-  }
-)
-
-    alert(
-      `New academic year record created successfully`
+    const res = await axios.post(
+      `${BASE_API}/students/update.php`,
+      {
+        ...convertStudentPayload(editStudentData.value)
+      }
     )
 
-    await loadStudents()
-    closeEditModal()
-    return
+    if (res.data?.success) {
+      alert('Student updated successfully')
+
+      await loadStudents()
+      closeEditModal()
+    } else {
+      alert(res.data?.message || 'Failed to update student')
+    }
+  } catch (err) {
+    console.error(err)
+    alert(err.response?.data?.message || 'Failed to update student')
   }
-
-  await axios.post(
-  `${BASE_API}/students/update.php`,
-  {
-    ...convertStudentPayload(editStudentData.value)
-  }
-)
-
-  alert('Student updated successfully')
-
-  await loadStudents()
-  closeEditModal()
 }
 
 const showFeeManagement = ref(false)
@@ -4179,8 +4234,8 @@ const saveAllFees = async () => {
 
     for (const fee of feeStructures.value) {
 
-      await axios.post(
-  `${BASE_API}/fees/save_fee_structure.php`,
+      const res = await axios.post(
+        `${BASE_API}/fees/save_fee_structure.php`,
         {
           grade_id: fee.grade_id,
           academic_year: feeAcademicYear.value,
@@ -4196,6 +4251,11 @@ const saveAllFees = async () => {
 
         }
       )
+
+      if (!res.data?.success) {
+        alert(res.data?.message || "Save Failed")
+        return
+      }
     }
 
     alert("Saved Successfully")

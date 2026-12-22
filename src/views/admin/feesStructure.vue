@@ -1563,10 +1563,13 @@ const loadAcademicYears = async () => {
         closeBulkModal();
 
         await loadStudents();
+      } else {
+        alert(res.data?.message || "Bulk payment failed");
       }
 
     } catch (err) {
       console.error(err);
+      alert("Bulk payment failed");
     }
   };
 
@@ -1590,10 +1593,13 @@ const loadAcademicYears = async () => {
         alert("Deleted");
 
         await loadStudents();
+      } else {
+        alert(res.data?.message || "Delete failed");
       }
 
     } catch (err) {
       console.error(err);
+      alert("Delete failed");
     }
   };
 

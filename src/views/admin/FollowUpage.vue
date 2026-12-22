@@ -1103,6 +1103,8 @@ const completeFollowUp = async (followup) => {
     if (res.data.success) {
       alert('Follow-up marked as completed')
       await loadFollowUps()
+    } else {
+      alert(res.data?.message || 'Error completing follow-up')
     }
   } catch (err) {
     console.error('Error completing follow-up:', err)
@@ -1119,6 +1121,8 @@ const deleteFollowUp = async (id) => {
     if (res.data.success) {
       alert('Follow-up deleted successfully')
       await loadFollowUps()
+    } else {
+      alert(res.data?.message || 'Error deleting follow-up')
     }
   } catch (err) {
     console.error('Error deleting follow-up:', err)

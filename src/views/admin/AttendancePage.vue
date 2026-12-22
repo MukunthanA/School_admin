@@ -997,6 +997,8 @@ const payload = {
 
     if (res.data.success) {
       showToast('Attendance Saved', 'success')
+    } else {
+      showToast(res.data?.message || 'Save Failed', 'error')
     }
 
   } catch (err) {

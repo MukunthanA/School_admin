@@ -554,25 +554,33 @@ const saveRecord = async () => {
       reason: form.value.reason || ''
     }
 
-    await axios.post(url, payload)
-    await loadLateComers()
-    closeModal()
-    alert(isEditing.value ? 'Record updated successfully' : 'Record added successfully')
+    const res = await axios.post(url, payload)
+    if (res.data?.success) {
+      await loadLateComers()
+      closeModal()
+      alert(isEditing.value ? 'Record updated successfully' : 'Record added successfully')
+    } else {
+      alert(res.data?.message || 'Failed to save record')
+    }
   } catch (err) {
     console.error(err)
-    alert('Failed to save record')
+    alert(err.response?.data?.message || 'Failed to save record')
   }
 }
 
 const deleteRecord = async (id) => {
   if (!confirm('Delete this late comers record?')) return
   try {
-    await axios.post(`${BASE_API}/late_comers/delete.php`, { id })
-    await loadLateComers()
-    alert('Record deleted successfully')
+    const res = await axios.post(`${BASE_API}/late_comers/delete.php`, { id })
+    if (res.data?.success) {
+      await loadLateComers()
+      alert('Record deleted successfully')
+    } else {
+      alert(res.data?.message || 'Failed to delete record')
+    }
   } catch (err) {
     console.error(err)
-    alert('Failed to delete record')
+    alert(err.response?.data?.message || 'Failed to delete record')
   }
 }
 
