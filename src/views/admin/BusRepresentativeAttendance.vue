@@ -293,7 +293,7 @@ const lastGpsSyncAt = ref(null)
 let gpsWatchId = null
 let wakeLock = null
 let lastSentTimestamp = 0
-const GPS_SEND_INTERVAL_MS = 5000
+const GPS_SEND_INTERVAL_MS = 20000
 
 const gpsStatusClass = computed(() => {
   if (gpsError.value) return 'error'

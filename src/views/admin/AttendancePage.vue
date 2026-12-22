@@ -9,6 +9,14 @@
         <h1 class="title">Attendance Management</h1>
       </div>
     </div>
+
+    <ClassSetupPrompt
+      v-if="setupLoaded"
+      mode="banner"
+      :has-active-year="true"
+      :has-sections="sectionsList.length > 0"
+      :has-grades="gradesList.length > 0"
+    />
     <div class="attendance-reminder">
 
     <div class="reminder-header">
@@ -525,6 +533,9 @@
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 import BASE_API from '@/config/api'
+import ClassSetupPrompt from '@/components/ClassSetupPrompt.vue'
+
+const setupLoaded = ref(false)
 import router from '@/router'
 // Grades & Sections
 const gradesList = ref([])
@@ -1137,9 +1148,9 @@ const loadPendingAttendance = async () => {
         console.error(err)
     }
 }
-onMounted(() => {
-  loadGrades()
-  loadSections()
+onMounted(async () => {
+  await Promise.all([loadGrades(), loadSections()])
+  setupLoaded.value = true
   loadHistory()
   loadCalendarAttendance()
   loadPendingAttendance()

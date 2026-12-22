@@ -28,6 +28,15 @@
       </div>
     </div>
 
+    <ClassSetupPrompt
+      v-if="setupLoaded"
+      mode="banner"
+      :academic-year-name="activeAcademicYearName"
+      :has-active-year="academicYears.some(y => Number(y.is_active) === 1)"
+      :has-sections="sectionsList.length > 0"
+      :has-grades="gradesList.length > 0"
+    />
+
     <!-- Stats Cards -->
     <div class="cards-grid">
       <div class="stat-card">
@@ -490,6 +499,9 @@
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 import BASE_API from '@/config/api'
+import ClassSetupPrompt from '@/components/ClassSetupPrompt.vue'
+
+const setupLoaded = ref(false)
 // ==================== STATE ====================
 const search = ref('')
 const filterGrade = ref('all')
@@ -2062,6 +2074,7 @@ onMounted(async () => {
   await loadAcademicYears()
   await loadGrades()
   await loadSections()
+  setupLoaded.value = true
   await loadStudents()
   await loadExams()
   await loadSettings()

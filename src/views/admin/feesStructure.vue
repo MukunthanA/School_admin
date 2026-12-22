@@ -24,6 +24,15 @@
           </div>
 
         </div>
+
+      <ClassSetupPrompt
+        v-if="setupLoaded"
+        mode="banner"
+        :academic-year-name="activeAcademicYearName"
+        :has-active-year="Boolean(activeAcademicYearName)"
+        :has-sections="sectionsList.length > 0"
+        :has-grades="gradesList.length > 0"
+      />
       <!-- Summary Cards -->
       <div class="cards-grid">
         <div class="stat-card">
@@ -995,6 +1004,8 @@
   import { ref, computed, onMounted, } from 'vue'
   import axios from "axios";
   import BASE_API from '@/config/api'
+  import ClassSetupPrompt from '@/components/ClassSetupPrompt.vue'
+  const setupLoaded = ref(false)
   const API = `${BASE_API}/fees`
   // ==================== GRADES & SECTIONS ====================
   const gradesList = ref([])
@@ -2269,6 +2280,7 @@ onMounted(async () => {
 
   await loadFeeStructures()
 await loadAcademicYears()   // Get active academic year first
+setupLoaded.value = true
 await loadStudents()        // Load only that year's students
 await loadStages()
 })

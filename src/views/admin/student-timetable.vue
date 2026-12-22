@@ -16,6 +16,15 @@
       </div>
     </div>
 
+    <ClassSetupPrompt
+      v-if="setupLoaded"
+      mode="banner"
+      :academic-year-name="activeAcademicYear"
+      :has-active-year="Boolean(activeAcademicYearId)"
+      :has-sections="sectionsList.length > 0"
+      :has-grades="gradesList.length > 0"
+    />
+
     <!-- Grade & Section Selection Card -->
     <div class="selection-card">
       <div class="selection-header">
@@ -1040,6 +1049,9 @@ import { ref, computed, onMounted, watch } from 'vue'
 import axios from 'axios'
 // Grades & Sections from localStorage
 import BASE_API from '@/config/api'
+import ClassSetupPrompt from '@/components/ClassSetupPrompt.vue'
+
+const setupLoaded = ref(false)
 const gradesList = ref([])
 const sectionsList = ref([])
 const teachersList = ref([])
@@ -1191,6 +1203,7 @@ onMounted(async () => {
 await loadSchoolSettings()
   await loadGrades()
   await loadSections()
+  setupLoaded.value = true
   await loadTeachers()
   await loadPeriods()
   await loadDays()

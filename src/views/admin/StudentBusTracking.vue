@@ -440,7 +440,7 @@ function startPolling() {
   stopPolling()
   pollTimer = setInterval(() => {
     loadLiveLocation()
-  }, 5000)
+  }, 20000)
 }
 
 function stopPolling() {

@@ -35,6 +35,26 @@
 
 </div>
 
+    <ClassSetupPrompt
+      v-if="setupLoaded"
+      mode="banner"
+      :academic-year-name="activeAcademicYear"
+      :has-active-year="Boolean(activeAcademicYearId)"
+      :has-sections="sectionsList.length > 0"
+      :has-grades="gradesList.length > 0"
+    />
+
+    <ClassSetupPrompt
+      mode="modal"
+      :show="showSetupPrompt"
+      :academic-year-name="activeAcademicYear"
+      :has-active-year="Boolean(activeAcademicYearId)"
+      :has-sections="sectionsList.length > 0"
+      :has-grades="gradesList.length > 0"
+      message="Before adding an exam for this academic year, please add sections first and then add grades in Class Management."
+      @close="showSetupPrompt = false"
+    />
+
     <!-- Stats Cards -->
     <div class="stats-grid">
       <div class="stat-card">
@@ -764,6 +784,10 @@
 import { ref, computed, onMounted } from 'vue'
 import axios from 'axios'
 import BASE_API from '@/config/api'
+import ClassSetupPrompt from '@/components/ClassSetupPrompt.vue'
+
+const setupLoaded = ref(false)
+const showSetupPrompt = ref(false)
 
 
 // ==================== DATA ====================
@@ -855,10 +879,12 @@ const loadActiveAcademicYear = async () => {
       activeAcademicYear.value =
         res.data.active_academic_year
 
-      activeAcademicYearId.value =
-        res.data.active_academic_year_id
-          ? String(res.data.active_academic_year_id)
-          : null
+      const matchedActive = academicYears.value.find(
+        item => Number(item.is_active) === 1
+      )
+      activeAcademicYearId.value = res.data.active_academic_year_id
+        ? String(res.data.active_academic_year_id)
+        : (matchedActive?.id ? String(matchedActive.id) : null)
 
       console.log(
         'Active Academic Year:',
@@ -1161,7 +1187,22 @@ const getTeacherNames = (teacherIds) => {
 
 // ==================== EXAM CRUD METHODS ====================
 
-const openAddExamModal = () => {
+const openAddExamModal = async () => {
+  if (!setupLoaded.value) {
+    await Promise.all([loadActiveAcademicYear(), loadGrades(), loadSections()])
+    setupLoaded.value = true
+  }
+
+  if (
+    !activeAcademicYearId.value ||
+    sectionsList.value.length === 0 ||
+    gradesList.value.length === 0
+  ) {
+    showSetupPrompt.value = true
+    return
+  }
+
+  showSetupPrompt.value = false
   examStep.value = 1
   editingExamId.value = null
   examForm.value = {
@@ -1831,12 +1872,11 @@ const clearFilters = () => {
 // ==================== LIFE CYCLE ====================
 
 onMounted(async () => {
-  await loadGrades()
-  await loadSections()
+  await Promise.all([loadActiveAcademicYear(), loadGrades(), loadSections()])
+  setupLoaded.value = true
   await loadTeachers()
   await loadExams()
   await loadExamTypes()
-  await loadActiveAcademicYear()
   await loadSubjects()
   console.log('Exam Management page mounted')
 })

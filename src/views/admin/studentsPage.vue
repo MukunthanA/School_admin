@@ -54,6 +54,26 @@
 
     </div>
 
+    <ClassSetupPrompt
+      v-if="setupLoaded"
+      mode="banner"
+      :academic-year-name="activeAcademicYearName"
+      :has-active-year="hasActiveAcademicYear"
+      :has-sections="sectionsList.length > 0"
+      :has-grades="gradesList.length > 0"
+    />
+
+    <ClassSetupPrompt
+      mode="modal"
+      :show="showSetupPrompt"
+      :academic-year-name="activeAcademicYearName"
+      :has-active-year="hasActiveAcademicYear"
+      :has-sections="sectionsList.length > 0"
+      :has-grades="gradesList.length > 0"
+      :message="setupPromptMessage"
+      @close="showSetupPrompt = false"
+    />
+
     <!-- Dynamic Count Cards -->
     <div class="cards-grid">
       <div class="stat-card">
@@ -2225,6 +2245,11 @@ import axios from 'axios'
 import { useRouter } from 'vue-router'
 import * as XLSX from 'xlsx'
 import { copyToClipboard } from '@/utils/clipboard'
+import ClassSetupPrompt from '@/components/ClassSetupPrompt.vue'
+
+const setupLoaded = ref(false)
+const showSetupPrompt = ref(false)
+const setupPromptMessage = ref('')
 
 
 const excelInput = ref(null)
@@ -2251,7 +2276,37 @@ const invalidImportCount = computed(() => {
   ).length
 })
 
+const hasActiveAcademicYear = computed(() =>
+  academicYears.value.some(y => Number(y.is_active) === 1)
+)
+
+const ensureClassSetup = (message = '') => {
+  if (!setupLoaded.value) {
+    return false
+  }
+  if (
+    hasActiveAcademicYear.value &&
+    sectionsList.value.length > 0 &&
+    gradesList.value.length > 0
+  ) {
+    showSetupPrompt.value = false
+    return true
+  }
+  setupPromptMessage.value =
+    message ||
+    'Before adding students for this academic year, please add sections first and then add grades in Class Management.'
+  showSetupPrompt.value = true
+  return false
+}
+
 const openImportExcel = () => {
+  if (
+    !ensureClassSetup(
+      'Before importing students for this academic year, please add sections first and then add grades in Class Management.'
+    )
+  ) {
+    return
+  }
 
   importStudents.value = []
 
@@ -2959,6 +3014,7 @@ await loadStudents()
 await loadSections()
   await loadFeeStructures()
   await loadBuses()
+  setupLoaded.value = true
 
   // ============================
 
@@ -2970,7 +3026,8 @@ await loadSections()
 
       openAddModal()
 
-      pendingFollowupId.value = data.id ? String(data.id) : null
+      if (showAddModal.value) {
+        pendingFollowupId.value = data.id ? String(data.id) : null
 
       newStudent.value.name = data.student_name || ""
       newStudent.value.fatherName = data.parent_name || ""
@@ -2996,6 +3053,7 @@ await loadSections()
       newStudent.value.remarks = data.notes || ""
 
       localStorage.removeItem("followupStudent")
+      }
   }
 })
 const sectionsList = ref([])
@@ -3558,8 +3616,18 @@ onBeforeUnmount(() => {
 })
 
 const openAddModal = () => {
+  if (
+    !ensureClassSetup(
+      'Before adding a student for this academic year, please add sections first and then add grades in Class Management.'
+    )
+  ) {
+    return
+  }
+
   newStudent.value = {
-    name: '', grade: filterGrade.value !== 'all' ? filterGrade.value : 1, section: filterSection.value !== 'all' ? filterSection.value : 'A',
+    name: '',
+    grade: filterGrade.value !== 'all' ? filterGrade.value : (gradesList.value[0]?.value ?? ''),
+    section: filterSection.value !== 'all' ? filterSection.value : (sectionsList.value[0]?.value ?? ''),
     rollNo: '',academicYearId: academicYears.value.find(
   y => Number(y.is_active) === 1
 )?.id || '', studentType: 'Continuing', dob: '', gender: '', bloodGroup: 'O+', nationality: 'Indian', aadhar: '',username: '',
@@ -3589,6 +3657,13 @@ const closeAddModal = () => {
   pendingFollowupId.value = null
 }
 const addStudent = async () => {
+  if (
+    !ensureClassSetup(
+      'Before adding a student for this academic year, please add sections first and then add grades in Class Management.'
+    )
+  ) {
+    return
+  }
 
   try {
 

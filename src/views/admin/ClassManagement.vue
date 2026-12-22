@@ -26,6 +26,31 @@
       </div>
     </div>
 
+    <ClassSetupPrompt
+      v-if="setupLoaded"
+      mode="banner"
+      :academic-year-name="activeAcademicYear?.academic_year || ''"
+      :has-active-year="Boolean(activeAcademicYear?.id)"
+      :has-sections="sectionsList.length > 0"
+      :has-grades="gradesList.length > 0"
+      :custom-action="true"
+      @action="handleSetupPromptAction"
+    />
+
+    <ClassSetupPrompt
+      mode="modal"
+      :show="showSetupPrompt"
+      :academic-year-name="activeAcademicYear?.academic_year || ''"
+      :has-active-year="Boolean(activeAcademicYear?.id)"
+      :has-sections="sectionsList.length > 0"
+      :has-grades="gradesList.length > 0"
+      :require-grades="false"
+      :message="setupPromptMessage"
+      :custom-action="true"
+      @close="showSetupPrompt = false"
+      @action="handleSetupPromptAction"
+    />
+
     <!-- Stats Cards -->
     <div class="cards-grid">
       <div class="stat-card">
@@ -1236,7 +1261,14 @@
 <script setup>
 import BASE_API from '@/config/api'
 import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import axios from 'axios'
+import ClassSetupPrompt from '@/components/ClassSetupPrompt.vue'
+
+const router = useRouter()
+const setupLoaded = ref(false)
+const showSetupPrompt = ref(false)
+const setupPromptMessage = ref('')
 
 // ==================== STATE ====================
 const search = ref('')
@@ -2311,11 +2343,28 @@ const loadAcademicYears = async () => {
   }
 }
 
+function handleSetupPromptAction(step) {
+  showSetupPrompt.value = false
+  if (step === 'year') {
+    router.push('/Settings')
+  } else if (step === 'section') {
+    openAddSectionModal()
+  } else if (step === 'grade') {
+    openAddGradeModal()
+  }
+}
+
 // ==================== GRADE CRUD ====================
 function openAddGradeModal() {
+  if (!activeAcademicYear.value?.id) {
+    setupPromptMessage.value = 'Please add and activate an academic year in Settings before adding grades.'
+    showSetupPrompt.value = true
+    return
+  }
+
   if (sectionsList.value.length === 0) {
-    alert('Please add at least one section first.')
-    openAddSectionModal()
+    setupPromptMessage.value = 'Grades need at least one section attached. Please add a section (e.g., A, B, C) first, then you can add grades.'
+    showSetupPrompt.value = true
     return
   }
 
@@ -2486,7 +2535,7 @@ const saveSection = async () => {
       closeSectionModal()
       alert(isEditing ? 'Section updated successfully!' : 'Section added successfully!')
 
-      if (!isEditing && gradesList.value.length === 0 && !showGradeModal.value) {
+      if (!isEditing && gradesList.value.length === 0 && !showGradeModal.value && activeAcademicYear.value?.id) {
         openAddGradeModal()
       }
     } else {
@@ -2723,8 +2772,14 @@ onMounted(async () => {
   await loadStudents()
   await loadSubjects()
 
-  if (sectionsList.value.length === 0) {
-    openAddSectionModal()
+  setupLoaded.value = true
+
+  if (!activeAcademicYear.value?.id) {
+    setupPromptMessage.value = 'Please add and activate an academic year in Settings before adding sections and grades.'
+    showSetupPrompt.value = true
+  } else if (sectionsList.value.length === 0) {
+    setupPromptMessage.value = 'Start by adding sections (e.g., A, B, C). Once a section exists, you can add grades for this academic year.'
+    showSetupPrompt.value = true
   } else if (gradesList.value.length === 0) {
     openAddGradeModal()
   }
