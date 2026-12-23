@@ -343,6 +343,20 @@
       placeholder="Fee Amount"
     />
 
+    <input
+      v-model="stage.latitude"
+      type="number"
+      step="any"
+      placeholder="Latitude (optional)"
+    />
+
+    <input
+      v-model="stage.longitude"
+      type="number"
+      step="any"
+      placeholder="Longitude (optional)"
+    />
+
     <button
       type="button"
       class="btn-delete-stage"
@@ -1115,14 +1129,18 @@ const form = ref({
   stages: [
     {
       stageName: '',
-      fee: 0
+      fee: 0,
+      latitude: '',
+      longitude: ''
     }
   ]
 })
 function addStage() {
   form.value.stages.push({
     stageName: '',
-    fee: 0
+    fee: 0,
+    latitude: '',
+    longitude: ''
   })
 }
 
@@ -1147,7 +1165,9 @@ function openAddModal() {
     stages: [
       {
         stageName: '',
-        fee: 0
+        fee: 0,
+        latitude: '',
+        longitude: ''
       }
     ]
   }
@@ -1658,12 +1678,14 @@ onBeforeUnmount(() => {
 }
 .stage-row {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 10px;
 }
 
 .stage-row input {
-  flex: 1;
+  flex: 1 1 120px;
+  min-width: 110px;
 }
 
 .btn-delete-stage {

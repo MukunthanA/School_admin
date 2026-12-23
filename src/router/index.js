@@ -51,6 +51,7 @@ import BusRepresentativeLogin from '../views/admin/BusRepresentativeLogin.vue'
 import BusRepresentativeAttendance from '../views/admin/BusRepresentativeAttendance.vue'
 import StudentBusTracking from '../views/admin/StudentBusTracking.vue'
 import ParentAdmissionForm from '../views/admin/ParentAdmissionForm.vue'
+import ParentFeedback from '../views/admin/ParentFeedback.vue'
 const routes = [
 
   // Login
@@ -408,6 +409,18 @@ const routes = [
           permission: true,
           group: 'Communication',
           icon: 'bi bi-person-fill-exclamation'
+        }
+      },
+
+      {
+        path: 'parent-feedback',
+        name: 'Parent Feedback',
+        component: ParentFeedback,
+
+        meta: {
+          permission: true,
+          group: 'Communication',
+          icon: 'fas fa-comment-dots'
         }
       },
 

@@ -2355,7 +2355,12 @@ function handleSetupPromptAction(step) {
 }
 
 // ==================== GRADE CRUD ====================
-function openAddGradeModal() {
+async function openAddGradeModal() {
+  if (!setupLoaded.value) {
+    await Promise.allSettled([loadAcademicYears(), loadGrades(), loadSections()])
+    setupLoaded.value = true
+  }
+
   if (!activeAcademicYear.value?.id) {
     setupPromptMessage.value = 'Please add and activate an academic year in Settings before adding grades.'
     showSetupPrompt.value = true
@@ -2368,6 +2373,7 @@ function openAddGradeModal() {
     return
   }
 
+  showSetupPrompt.value = false
   gradeModalTitle.value = 'Add New Grade'
   gradeForm.value = { id: null, value: '', sections: [] }
   showGradeModal.value = true
@@ -2492,7 +2498,19 @@ function closeGradeModal() {
 }
 
 // ==================== SECTION CRUD ====================
-function openAddSectionModal() {
+async function openAddSectionModal() {
+  if (!setupLoaded.value) {
+    await Promise.allSettled([loadAcademicYears(), loadGrades(), loadSections()])
+    setupLoaded.value = true
+  }
+
+  if (!activeAcademicYear.value?.id) {
+    setupPromptMessage.value = 'Please add and activate an academic year in Settings before adding sections and grades.'
+    showSetupPrompt.value = true
+    return
+  }
+
+  showSetupPrompt.value = false
   sectionModalTitle.value = 'Add New Section'
   sectionForm.value = { id: null, value: '' }
   showSectionModal.value = true
@@ -2763,15 +2781,7 @@ const getTeacherForClass = (day, period) => {
 
 // ==================== LIFE CYCLE ====================
 onMounted(async () => {
-  await loadAcademicYears()
-  await loadGrades()
-  await loadSections()
-  await loadTeachers()
-  await loadPeriods()
-  await loadDays()
-  await loadStudents()
-  await loadSubjects()
-
+  await Promise.allSettled([loadAcademicYears(), loadGrades(), loadSections()])
   setupLoaded.value = true
 
   if (!activeAcademicYear.value?.id) {
@@ -2783,6 +2793,14 @@ onMounted(async () => {
   } else if (gradesList.value.length === 0) {
     openAddGradeModal()
   }
+
+  await Promise.allSettled([
+    loadTeachers(),
+    loadPeriods(),
+    loadDays(),
+    loadStudents(),
+    loadSubjects()
+  ])
 
   console.log('Class Management mounted with real data')
 })

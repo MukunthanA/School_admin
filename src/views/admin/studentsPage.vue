@@ -1077,6 +1077,7 @@ style="cursor: pointer;">
                 <input
                   type="password"
                   v-model="editStudentData.password"
+                  autocomplete="new-password"
                   placeholder="Leave blank to keep current password"
                 />
               </div>
@@ -2280,9 +2281,10 @@ const hasActiveAcademicYear = computed(() =>
   academicYears.value.some(y => Number(y.is_active) === 1)
 )
 
-const ensureClassSetup = (message = '') => {
+const ensureClassSetup = async (message = '') => {
   if (!setupLoaded.value) {
-    return false
+    await Promise.allSettled([loadAcademicYears(), loadGrades(), loadSections()])
+    setupLoaded.value = true
   }
   if (
     hasActiveAcademicYear.value &&
@@ -2294,16 +2296,18 @@ const ensureClassSetup = (message = '') => {
   }
   setupPromptMessage.value =
     message ||
-    'Before adding students for this academic year, please add sections first and then add grades in Class Management.'
+    (!hasActiveAcademicYear.value
+      ? 'No active academic year found. Please add and activate an academic year in Settings before adding students.'
+      : 'Before adding students for this academic year, please add sections first and then add grades in Class Management.')
   showSetupPrompt.value = true
   return false
 }
 
-const openImportExcel = () => {
+const openImportExcel = async () => {
   if (
-    !ensureClassSetup(
-      'Before importing students for this academic year, please add sections first and then add grades in Class Management.'
-    )
+    !(await ensureClassSetup(
+      'Before importing students for this academic year, please ensure an active academic year, sections, and grades are added.'
+    ))
   ) {
     return
   }
@@ -2998,7 +3002,8 @@ const getGradeName = (gradeId) => {
 
 onMounted(async () => {
   await loadSchoolSettings()
-  await loadAcademicYears()
+  await Promise.allSettled([loadAcademicYears(), loadGrades(), loadSections()])
+  setupLoaded.value = true
 
   const activeYear = academicYears.value.find(
     y => Number(y.is_active) === 1
@@ -3009,12 +3014,11 @@ onMounted(async () => {
     studentAcademicYear.value = String(activeYear.id)
   }
 
-await loadGrades()
-await loadStudents()
-await loadSections()
-  await loadFeeStructures()
-  await loadBuses()
-  setupLoaded.value = true
+  await Promise.allSettled([
+    loadStudents(),
+    loadFeeStructures(),
+    loadBuses()
+  ])
 
   // ============================
 
@@ -3024,7 +3028,7 @@ await loadSections()
 
       const data = JSON.parse(followupStudent)
 
-      openAddModal()
+      await openAddModal()
 
       if (showAddModal.value) {
         pendingFollowupId.value = data.id ? String(data.id) : null
@@ -3615,11 +3619,13 @@ onBeforeUnmount(() => {
   if (credentialsCopyTimer) clearTimeout(credentialsCopyTimer)
 })
 
-const openAddModal = () => {
+const openAddModal = async () => {
   if (
-    !ensureClassSetup(
-      'Before adding a student for this academic year, please add sections first and then add grades in Class Management.'
-    )
+    !(await ensureClassSetup(
+      !hasActiveAcademicYear.value
+        ? 'No active academic year found. Please add and activate an academic year in Settings before adding students.'
+        : 'Before adding a student for this academic year, please add sections first and then add grades in Class Management.'
+    ))
   ) {
     return
   }
@@ -3658,9 +3664,11 @@ const closeAddModal = () => {
 }
 const addStudent = async () => {
   if (
-    !ensureClassSetup(
-      'Before adding a student for this academic year, please add sections first and then add grades in Class Management.'
-    )
+    !(await ensureClassSetup(
+      !hasActiveAcademicYear.value
+        ? 'No active academic year found. Please add and activate an academic year in Settings before adding students.'
+        : 'Before adding a student for this academic year, please add sections first and then add grades in Class Management.'
+    ))
   ) {
     return
   }
@@ -4071,7 +4079,7 @@ achievements: JSON.stringify(
 ),
 
 username: student.username || "",
-password: student.password || ""
+  ...(String(student.password || "").trim() ? { password: String(student.password).trim() } : {})
 })
 
 
@@ -4362,21 +4370,24 @@ const academicYears = ref([])
 const feeAcademicYear = ref('')
 
 const loadAcademicYears = async () => {
-  const res = await axios.get(
-  `${BASE_API}/academic_years/list.php`
-)
+  try {
+    const res = await axios.get(
+      `${BASE_API}/academic_years/list.php`
+    )
 
-  academicYears.value = res.data.data || []
+    academicYears.value = res.data.data || []
 
-  const activeYear = academicYears.value.find(
-    year => Number(year.is_active) === 1
-  )
+    const activeYear = academicYears.value.find(
+      year => Number(year.is_active) === 1
+    )
 
-  if (activeYear) {
-
-    studentAcademicYear.value = String(activeYear.id)
-
-    feeAcademicYear.value = activeYear.id
+    if (activeYear) {
+      studentAcademicYear.value = String(activeYear.id)
+      feeAcademicYear.value = activeYear.id
+    }
+  } catch (err) {
+    console.error('Error loading academic years:', err)
+    academicYears.value = []
   }
 }
 

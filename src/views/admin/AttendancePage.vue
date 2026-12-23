@@ -13,7 +13,8 @@
     <ClassSetupPrompt
       v-if="setupLoaded"
       mode="banner"
-      :has-active-year="true"
+      :academic-year-name="activeAcademicYearName"
+      :has-active-year="hasActiveAcademicYear"
       :has-sections="sectionsList.length > 0"
       :has-grades="gradesList.length > 0"
     />
@@ -536,6 +537,22 @@ import BASE_API from '@/config/api'
 import ClassSetupPrompt from '@/components/ClassSetupPrompt.vue'
 
 const setupLoaded = ref(false)
+const hasActiveAcademicYear = ref(false)
+const activeAcademicYearName = ref('')
+
+const loadActiveAcademicYearStatus = async () => {
+  try {
+    const res = await axios.get(`${BASE_API}/academic_years/list.php`)
+    const years = Array.isArray(res.data?.data) ? res.data.data : []
+    const active = years.find(y => Number(y.is_active) === 1)
+    hasActiveAcademicYear.value = Boolean(active)
+    activeAcademicYearName.value = active?.academic_year || ''
+  } catch (err) {
+    console.error('Error loading academic years:', err)
+    hasActiveAcademicYear.value = false
+    activeAcademicYearName.value = ''
+  }
+}
 import router from '@/router'
 // Grades & Sections
 const gradesList = ref([])
@@ -1149,7 +1166,7 @@ const loadPendingAttendance = async () => {
     }
 }
 onMounted(async () => {
-  await Promise.all([loadGrades(), loadSections()])
+  await Promise.allSettled([loadActiveAcademicYearStatus(), loadGrades(), loadSections()])
   setupLoaded.value = true
   loadHistory()
   loadCalendarAttendance()

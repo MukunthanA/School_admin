@@ -162,10 +162,19 @@ async function createStage() {
   }
 
   const updatedStages = [
-    ...parsedStages.value.map(s => ({
-      stageName: s.stageName,
-      fee: Number(s.fee || 0)
-    })),
+    ...parsedStages.value.map(s => {
+      const entry = {
+        stageName: s.stageName,
+        fee: Number(s.fee || 0)
+      }
+      if (s.latitude !== undefined && s.latitude !== null && s.latitude !== '') {
+        entry.latitude = Number(s.latitude)
+      }
+      if (s.longitude !== undefined && s.longitude !== null && s.longitude !== '') {
+        entry.longitude = Number(s.longitude)
+      }
+      return entry
+    }),
     {
       stageName: trimmedName,
       fee

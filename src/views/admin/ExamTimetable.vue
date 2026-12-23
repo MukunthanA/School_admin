@@ -861,7 +861,9 @@ const loadActiveAcademicYear = async () => {
         'Failed to load academic year:',
         res.data?.message
       )
-
+      academicYears.value = []
+      activeAcademicYear.value = ''
+      activeAcademicYearId.value = null
       return
     }
 
@@ -1189,7 +1191,7 @@ const getTeacherNames = (teacherIds) => {
 
 const openAddExamModal = async () => {
   if (!setupLoaded.value) {
-    await Promise.all([loadActiveAcademicYear(), loadGrades(), loadSections()])
+    await Promise.allSettled([loadActiveAcademicYear(), loadGrades(), loadSections()])
     setupLoaded.value = true
   }
 
@@ -1872,7 +1874,7 @@ const clearFilters = () => {
 // ==================== LIFE CYCLE ====================
 
 onMounted(async () => {
-  await Promise.all([loadActiveAcademicYear(), loadGrades(), loadSections()])
+  await Promise.allSettled([loadActiveAcademicYear(), loadGrades(), loadSections()])
   setupLoaded.value = true
   await loadTeachers()
   await loadExams()

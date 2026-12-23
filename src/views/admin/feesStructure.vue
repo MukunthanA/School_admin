@@ -1481,19 +1481,29 @@ const activeAcademicYearName = ref('')
     return students.value.filter(s => getStudentStatus(s) !== 'paid')
   })
 const loadAcademicYears = async () => {
-  const res = await axios.get(
-    `${BASE_API}/academic_years/list.php`
-  )
+  try {
+    const res = await axios.get(
+      `${BASE_API}/academic_years/list.php`
+    )
 
-  academicYears.value = res.data.data || []
+    academicYears.value = res.data.data || []
 
-  const activeYear = academicYears.value.find(
-    y => Number(y.is_active) === 1
-  )
+    const activeYear = academicYears.value.find(
+      y => Number(y.is_active) === 1
+    )
 
-  if (activeYear) {
-    filterAcademicYear.value = String(activeYear.id)
-    activeAcademicYearName.value = activeYear.academic_year
+    if (activeYear) {
+      filterAcademicYear.value = String(activeYear.id)
+      activeAcademicYearName.value = activeYear.academic_year
+    } else {
+      filterAcademicYear.value = ''
+      activeAcademicYearName.value = ''
+    }
+  } catch (err) {
+    console.error('Error loading academic years:', err)
+    academicYears.value = []
+    filterAcademicYear.value = ''
+    activeAcademicYearName.value = ''
   }
 }
   const tabs = computed(() => {
@@ -2271,18 +2281,14 @@ const getGradeValue = (gradeId) => {
   return grade?.grade_value ?? gradeId
 }
 onMounted(async () => {
-
-  await loadSchoolInfo()
-
-  await loadGrades()
-
-  await loadSections()
-
-  await loadFeeStructures()
-await loadAcademicYears()   // Get active academic year first
-setupLoaded.value = true
-await loadStudents()        // Load only that year's students
-await loadStages()
+  await Promise.allSettled([loadAcademicYears(), loadGrades(), loadSections()])
+  setupLoaded.value = true
+  await Promise.allSettled([
+    loadSchoolInfo(),
+    loadFeeStructures(),
+    loadStudents(),
+    loadStages()
+  ])
 })
   </script>
 <style scoped src="@/assets/common-styles.css"></style>

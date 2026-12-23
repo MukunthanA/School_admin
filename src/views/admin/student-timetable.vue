@@ -2476,25 +2476,104 @@ const selectedGradeData = computed(() => {
 })
 
 
+const escapePrintHtml = (value) => {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+}
+
 const printCurrentTimetable = () => {
+    const periods = displayPeriods.value || []
+    const days = displayWeekDays.value || []
 
-    const timetableHTML =
-        document.querySelector('.timetable-table').outerHTML
+    const headerCells = periods
+        .map(period => {
+            const label = period.period ? `Period ${period.period}` : ''
+            const rawTime = String(period.time || '').trim()
+            const showTime = rawTime && rawTime.toLowerCase() !== label.toLowerCase()
+            return `
+                <th>
+                    ${label ? `<div class="p-label">${escapePrintHtml(label)}</div>` : ''}
+                    ${showTime ? `<div class="p-time">${escapePrintHtml(rawTime)}</div>` : ''}
+                </th>
+            `
+        })
+        .join('')
 
-    const subjectTeacherRows = displayWeekDays.value
-        .flatMap(day =>
-            displayPeriods.value
-                .map(period => getSlotItem(day, period))
-                .filter(item => item && item.subject_name)
-        )
-        .map(item => `
+    const bodyRows = days
+        .map(day => {
+            const dayCells = periods
+                .map(period => {
+                    const subject = getSubjectForClass(day, period)
+                    const teacher = getTeacherForClass(day, period)
+                    if (!subject) {
+                        return `<td class="empty-cell">-</td>`
+                    }
+                    return `
+                        <td class="assigned-cell">
+                            <div class="subj-name">${escapePrintHtml(subject)}</div>
+                            ${teacher ? `<div class="subj-teacher">${escapePrintHtml(teacher)}</div>` : ''}
+                        </td>
+                    `
+                })
+                .join('')
+
+            return `
+                <tr>
+                    <td class="day-col">${escapePrintHtml(day)}</td>
+                    ${dayCells}
+                </tr>
+            `
+        })
+        .join('')
+
+    const timetableHTML = `
+        <table>
+            <thead>
+                <tr>
+                    <th class="day-col">Day / Time</th>
+                    ${headerCells}
+                </tr>
+            </thead>
+            <tbody>
+                ${bodyRows}
+            </tbody>
+        </table>
+    `
+
+    const seenSubjects = new Map()
+    days.forEach(day => {
+        periods.forEach(period => {
+            const item = getSlotItem(day, period)
+            if (item && item.subject_name) {
+                const key = String(item.subject_name).trim().toLowerCase()
+                if (!seenSubjects.has(key) || (!seenSubjects.get(key).teacher && item.teacher_name)) {
+                    seenSubjects.set(key, {
+                        subject: String(item.subject_name).trim(),
+                        teacher: String(item.teacher_name || '').trim()
+                    })
+                }
+            }
+        })
+    })
+
+    const subjectTeacherRows = Array.from(seenSubjects.values())
+        .map(row => `
             <tr>
-                <td>${item.subject_name}</td>
-                <td>${item.teacher_name || '-'}</td>
+                <td>${escapePrintHtml(row.subject)}</td>
+                <td>${escapePrintHtml(row.teacher || '-')}</td>
             </tr>
-        `).join('')
+        `)
+        .join('')
 
     const printWindow = window.open('', '', 'width=1200,height=900')
+    if (!printWindow) {
+        alert('Please allow pop-ups to print the timetable.')
+        return
+    }
 
     printWindow.document.write(`
 <!DOCTYPE html>
@@ -2555,6 +2634,44 @@ table td{
     border:1px solid #000;
     padding:8px;
     text-align:center;
+    vertical-align:middle;
+    font-size:13px;
+}
+
+table thead th{
+    background:#f1f5f9;
+    font-weight:bold;
+    -webkit-print-color-adjust:exact;
+    print-color-adjust:exact;
+}
+
+.day-col{
+    font-weight:bold;
+    white-space:nowrap;
+}
+
+.p-label{
+    font-weight:bold;
+}
+
+.p-time{
+    font-size:11px;
+    font-weight:normal;
+    margin-top:2px;
+}
+
+.subj-name{
+    font-weight:600;
+}
+
+.subj-teacher{
+    font-size:11px;
+    color:#333;
+    margin-top:2px;
+}
+
+.empty-cell{
+    color:#444;
 }
 
 .subject-title{

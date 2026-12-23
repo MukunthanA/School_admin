@@ -329,7 +329,8 @@
         class="nav-section"
         v-if="
           canView('Announcements') ||
-          canView('FollowUp')
+          canView('FollowUp') ||
+          canView('Students')
         "
       >
         <p class="section-label">Communications</p>
@@ -352,6 +353,16 @@
         >
           <i class="bi bi-person-fill-exclamation"></i>
           <span>FollowUp</span>
+        </router-link>
+
+        <router-link
+          v-if="canView('Announcements') || canView('FollowUp') || canView('Students')"
+          to="/parent-feedback"
+          class="nav-item"
+          active-class="active"
+        >
+          <i class="fas fa-comment-dots"></i>
+          <span>Parent Feedback</span>
         </router-link>
       </div>
 

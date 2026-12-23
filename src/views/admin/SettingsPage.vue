@@ -3381,7 +3381,8 @@ input:checked + .slider:before {
 
     gap: 16px;
 
-    padding: 20px 24px;
+    padding: 16px 24px;
+    flex-shrink: 0;
 
     border-bottom: 1px solid #e2e8f0;
 
@@ -3674,9 +3675,11 @@ input:checked + .slider:before {
 
     width: calc(100% - 48px);
 
-    height: 380px;
+    flex: 1 1 300px;
+    min-height: 200px;
+    max-height: 380px;
 
-    margin: 0 24px 16px;
+    margin: 0 24px 12px;
 
     border: 1px solid #e2e8f0;
 
@@ -3685,8 +3688,6 @@ input:checked + .slider:before {
     overflow: hidden;
 
     background: #f1f5f9;
-
-    flex-shrink: 0;
 }
 
 
@@ -3707,13 +3708,14 @@ input:checked + .slider:before {
 
 .school-location-coordinates {
 
-    padding: 12px 24px;
+    padding: 10px 24px;
 
     border-top: 1px solid #f1f5f9;
 
     background: #f8fafc;
 
     font-size: 13px;
+    flex-shrink: 0;
 }
 
 
@@ -3758,11 +3760,12 @@ input:checked + .slider:before {
 
     gap: 12px;
 
-    padding: 16px 24px;
+    padding: 12px 24px;
 
     background: #f8fafc;
 
     border-top: 1px solid #e2e8f0;
+    flex-shrink: 0;
 
     flex-shrink: 0;
 }

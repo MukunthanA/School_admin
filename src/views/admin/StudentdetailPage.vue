@@ -1453,6 +1453,7 @@
                 <input
                   type="password"
                   v-model="editStudentData.password"
+                  autocomplete="new-password"
                   placeholder="Leave blank to keep current password"
                 />
               </div>
@@ -2604,7 +2605,7 @@ const convertStudentPayload = (student) => ({
   ),
 
   username: student.username || "",
-  password: student.password || ""
+  ...(String(student.password || "").trim() ? { password: String(student.password).trim() } : {})
 })
 
 const updateStudent = async () => {
