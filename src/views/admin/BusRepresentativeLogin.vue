@@ -60,12 +60,6 @@
           <i class="fas fa-exclamation-circle"></i> {{ error }}
         </p>
       </form>
-
-      <div class="card-footer">
-        <router-link to="/login" class="switch-login-link">
-          <i class="fas fa-user-shield"></i> Go to Admin Login
-        </router-link>
-      </div>
     </div>
   </div>
 </template>
@@ -308,26 +302,5 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.card-footer {
-  margin-top: 1.5rem;
-  padding-top: 1rem;
-  border-top: 1px solid #e2e8f0;
-  text-align: center;
-}
-
-.switch-login-link {
-  color: #2563eb;
-  font-size: 0.85rem;
-  font-weight: 600;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.switch-login-link:hover {
-  text-decoration: underline;
 }
 </style>
