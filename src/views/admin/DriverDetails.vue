@@ -28,7 +28,7 @@
       <div class="responsive-table">
         <table class="modern-table">
           <thead>
-            <tr><th>Name</th><th>License Number</th><th>Phone</th><th>Address</th><th>Assigned Bus</th><th>Status</th><th class="actions-col">Actions</th></tr>
+            <tr><th>Name</th><th>License Number</th><th>Phone</th><th>Address</th><th>Assigned Bus</th><th>Login</th><th>Status</th><th class="actions-col">Actions</th></tr>
           </thead>
           <tbody>
             <tr v-for="driver in paginatedDrivers" :key="driver.id">
@@ -37,13 +37,14 @@
               <td>{{ driver.phone }}</td>
               <td>{{ driver.address || '—' }}</td>
               <td>{{ driver.assignedBus || '—' }}</td>
+              <td><span :class="['status-badge', driver.hasPassword ? 'status-paid' : 'status-warn']">{{ driver.hasPassword ? 'Set' : 'Not Set' }}</span></td>
               <td><span :class="['status-badge', driver.status === 'Active' ? 'status-paid' : 'status-pending']">{{ driver.status }}</span></td>
               <td class="actions-cell">
                 <button @click="openEditModal(driver)" class="btn-icon edit" title="Edit Driver"><i class="fas fa-pencil-alt"></i></button>
                 <button @click="deleteDriver(driver.id)" class="btn-icon delete" title="Delete Driver"><i class="fas fa-trash-alt"></i></button>
               </td>
             </tr>
-            <tr v-if="filteredDrivers.length===0"><td colspan="7" class="empty-state">No drivers found</td></tr>
+            <tr v-if="filteredDrivers.length===0"><td colspan="8" class="empty-state">No drivers found</td></tr>
           </tbody>
         </table>
       </div>
@@ -62,6 +63,25 @@
           <div class="form-group"><label>Full Name *</label><input v-model="form.name" /></div>
           <div class="form-group"><label>License Number *</label><input v-model="form.licenseNumber" placeholder="e.g., TN-1234567890" /></div>
           <div class="form-group"><label>Phone Number *</label><input v-model="form.phone" placeholder="10-digit mobile" /></div>
+          <div class="form-group">
+            <label>Login Password {{ isEditing ? '(optional)' : '*' }}</label>
+            <div class="password-input-wrap">
+              <input
+                v-model="form.password"
+                :type="showDriverPassword ? 'text' : 'password'"
+                :placeholder="isEditing ? 'Leave blank to keep current password' : 'Minimum 4 characters'"
+                autocomplete="new-password"
+              />
+              <button
+                type="button"
+                class="toggle-pw-btn"
+                @click="showDriverPassword = !showDriverPassword"
+                tabindex="-1"
+              >
+                <i :class="showDriverPassword ? 'fas fa-eye-slash' : 'fas fa-eye'"></i>
+              </button>
+            </div>
+          </div>
           <div class="form-group"><label>Address</label><textarea v-model="form.address" rows="2"></textarea></div>
           <div class="form-group"><label>Assigned Bus (Bus Number)</label><input v-model="form.assignedBus" placeholder="Optional" /></div>
           <div class="form-group"><label>Status</label><select v-model="form.status"><option>Active</option><option>Inactive</option></select></div>
@@ -127,16 +147,19 @@ function resetFilters() {
 
 const showModal = ref(false)
 const isEditing = ref(false)
-const form = ref({ id: null, name: '', licenseNumber: '', phone: '', address: '', assignedBus: '', status: 'Active', emergencyContact: '', licenseExpiry: '' })
+const showDriverPassword = ref(false)
+const form = ref({ id: null, name: '', licenseNumber: '', phone: '', password: '', address: '', assignedBus: '', status: 'Active', emergencyContact: '', licenseExpiry: '' })
 
 function openAddModal() {
   isEditing.value = false
-  form.value = { id: null, name: '', licenseNumber: '', phone: '', address: '', assignedBus: '', status: 'Active', emergencyContact: '', licenseExpiry: '' }
+  showDriverPassword.value = false
+  form.value = { id: null, name: '', licenseNumber: '', phone: '', password: '', address: '', assignedBus: '', status: 'Active', emergencyContact: '', licenseExpiry: '' }
   showModal.value = true
 }
 function openEditModal(driver) {
   isEditing.value = true
-  form.value = { ...driver }
+  showDriverPassword.value = false
+  form.value = { ...driver, password: '' }
   showModal.value = true
 }
 function closeModal() { showModal.value = false }
@@ -148,6 +171,16 @@ async function saveDriver() {
     !form.value.phone
   ) {
     alert('Name, License Number and Phone are required')
+    return
+  }
+
+  const trimmedPassword = String(form.value.password || '').trim()
+  if (!isEditing.value && trimmedPassword.length < 4) {
+    alert('Driver login password is required (minimum 4 characters)')
+    return
+  }
+  if (isEditing.value && trimmedPassword !== '' && trimmedPassword.length < 4) {
+    alert('Password must be at least 4 characters')
     return
   }
 
@@ -224,6 +257,10 @@ onMounted(() => loadDrivers())
 @import '@/assets/common-styles.css';
 .status-paid { background: #dcfce7; color: #15803d; }
 .status-pending { background: #fee2e2; color: #b91c1c; }
+.status-warn { background: #fef3c7; color: #b45309; }
+.password-input-wrap { position: relative; display: flex; align-items: center; }
+.password-input-wrap input { width: 100%; padding-right: 40px; }
+.toggle-pw-btn { position: absolute; right: 10px; background: none; border: none; color: #64748b; cursor: pointer; padding: 4px; }
 .actions-cell { white-space: nowrap; }
 .btn-icon { background: none; border: none; font-size: 1.1rem; cursor: pointer; padding: 6px; border-radius: 30px; transition: 0.2s; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; }
 .btn-icon.edit { color: #f59e0b; }

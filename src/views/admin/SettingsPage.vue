@@ -2084,6 +2084,21 @@ onMounted(async () => {
   generateParentAdmissionQr()
   await loadAcademicYears()
   await loadFeeStructures()
+
+  const addYearParam = String(route.query.addYear || '').trim()
+  if (/^\d{4}-\d{4}$/.test(addYearParam)) {
+    const alreadyExists = academicYears.value.some(
+      y => String(y.academic_year || '').trim().replace(/\s+/g, '') === addYearParam
+    )
+    if (!alreadyExists) {
+      activeTab.value = 'academic'
+      academicYearForm.value = {
+        academic_year: addYearParam,
+        is_active: false
+      }
+      showAcademicYearModal.value = true
+    }
+  }
 })
 onBeforeUnmount(() => {
   if (qrCopyTimer) clearTimeout(qrCopyTimer)

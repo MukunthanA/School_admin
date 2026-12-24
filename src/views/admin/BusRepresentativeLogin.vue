@@ -5,67 +5,24 @@
         <div class="icon-wrapper">
           <i class="fas fa-bus"></i>
         </div>
-        <h2>Bus Representative</h2>
-        <p class="subtitle">Bus Student Attendance Portal</p>
+        <h2>Driver Login</h2>
+        <p class="subtitle">Sign in to open the Bus QR Scanner</p>
       </div>
 
       <form @submit.prevent="handleLogin">
-        <!-- Bus QR Scanner Section -->
-        <div class="qr-section">
-          <button
-            type="button"
-            class="qr-toggle-btn"
-            :class="{ active: showScanner }"
-            @click="toggleScanner"
-          >
-            <i :class="showScanner ? 'fas fa-times' : 'fas fa-qrcode'"></i>
-            <span>{{ showScanner ? 'Close QR Scanner' : 'Scan Bus QR Code' }}</span>
-          </button>
-
-          <div v-if="showScanner" class="qr-reader-wrap">
-            <div id="bus-qr-reader" class="qr-reader-box"></div>
-            <p class="qr-hint">
-              Point your camera at the QR sticker inside the bus to auto-fill the bus number.
-            </p>
-          </div>
-
-          <p v-if="qrError" class="qr-error">
-            <i class="fas fa-exclamation-circle"></i> {{ qrError }}
-          </p>
-
-          <div v-if="scannedBadge" class="qr-success-pill">
-            <i class="fas fa-check-circle"></i>
-            <span>{{ scannedBadge }}</span>
-          </div>
-        </div>
-
         <div class="form-group">
           <label>
-            <i class="fas fa-bus-alt"></i> Bus Number
+            <i class="fas fa-phone-alt"></i> Mobile Number
           </label>
           <div class="input-wrapper">
-            <i class="fas fa-bus-alt input-icon"></i>
+            <i class="fas fa-phone-alt input-icon"></i>
             <input
-              v-model="busNumber"
-              type="text"
-              placeholder="e.g., TN-01-AB-1234"
+              v-model="phone"
+              type="tel"
+              inputmode="tel"
+              placeholder="Enter registered mobile number"
               required
-              autocomplete="username"
-            />
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label>
-            <i class="fas fa-user"></i> Driver Name <span class="optional-tag">(optional)</span>
-          </label>
-          <div class="input-wrapper">
-            <i class="fas fa-user input-icon"></i>
-            <input
-              v-model="driverName"
-              type="text"
-              placeholder="Enter today's driver name"
-              autocomplete="name"
+              autocomplete="tel"
             />
           </div>
         </div>
@@ -77,10 +34,9 @@
           <div class="input-wrapper">
             <i class="fas fa-lock input-icon"></i>
             <input
-              ref="passwordInput"
               v-model="password"
               :type="showPassword ? 'text' : 'password'"
-              placeholder="Enter bus password"
+              placeholder="Enter driver password"
               required
               autocomplete="current-password"
             />
@@ -96,8 +52,8 @@
         </div>
 
         <button type="submit" class="login-btn" :disabled="loading">
-          <span>{{ loading ? 'Signing In...' : 'Sign In' }}</span>
-          <i :class="loading ? 'fas fa-spinner fa-spin' : 'fas fa-arrow-right'"></i>
+          <span>{{ loading ? 'Signing In...' : 'Sign In & Open QR Scanner' }}</span>
+          <i :class="loading ? 'fas fa-spinner fa-spin' : 'fas fa-qrcode'"></i>
         </button>
 
         <p v-if="error" class="error">
@@ -115,208 +71,71 @@
 </template>
 
 <script setup>
-import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { Html5Qrcode } from 'html5-qrcode'
+import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import BASE_API from '@/config/api'
 
-const route = useRoute()
 const router = useRouter()
 
-const busNumber = ref('')
-const scannedBusId = ref(null)
-const driverName = ref('')
+const phone = ref('')
 const password = ref('')
-const passwordInput = ref(null)
 const showPassword = ref(false)
 const loading = ref(false)
 const error = ref('')
 
-// QR Scanner state
-const showScanner = ref(false)
-const qrError = ref('')
-const scannedBadge = ref('')
-let qrScanner = null
-let isScannerActive = false
-
-function parseBusQrPayload(rawText) {
-  const text = String(rawText || '').trim()
-  if (!text) return null
-
-  // 1. URL format: /bus-login?bus_id=12&bus_number=TN-01-AB-1234
+function hasStoredDriverSession() {
+  if (localStorage.getItem('driverLoggedIn') !== 'true') {
+    return false
+  }
   try {
-    const url = new URL(text, window.location.origin)
-    const qBusNum = url.searchParams.get('bus_number') || url.searchParams.get('busNumber')
-    const qBusId = url.searchParams.get('bus_id') || url.searchParams.get('busId')
-    if (qBusNum || qBusId) {
-      return {
-        busId: qBusId || null,
-        busNumber: qBusNum ? qBusNum.trim() : ''
-      }
-    }
+    const parsed = JSON.parse(localStorage.getItem('driverSession') || 'null')
+    return Boolean(parsed && parsed.id)
   } catch {
-    // Not a URL — try JSON or plain text
+    return false
   }
-
-  // 2. JSON format: { type: 'bus', busId, busNumber }
-  try {
-    const parsed = JSON.parse(text)
-    if (parsed && (parsed.busNumber || parsed.bus_number || parsed.busId || parsed.bus_id)) {
-      return {
-        busId: parsed.busId || parsed.bus_id || null,
-        busNumber: String(parsed.busNumber || parsed.bus_number || '').trim()
-      }
-    }
-  } catch {
-    // Not JSON — fall back to plain text bus number
-  }
-
-  // 3. Plain text bus number
-  if (text.length >= 2 && text.length <= 40) {
-    return {
-      busId: null,
-      busNumber: text
-    }
-  }
-
-  return null
-}
-
-async function stopScanner() {
-  if (!qrScanner) {
-    isScannerActive = false
-    return
-  }
-  const instance = qrScanner
-  qrScanner = null
-  try {
-    if (isScannerActive) {
-      await instance.stop()
-    }
-    await instance.clear()
-  } catch (err) {
-    console.warn('Bus QR scanner stop error:', err)
-  } finally {
-    isScannerActive = false
-  }
-}
-
-async function startScanner() {
-  qrError.value = ''
-  await nextTick()
-
-  const container = document.getElementById('bus-qr-reader')
-  if (!container) return
-
-  try {
-    qrScanner = new Html5Qrcode('bus-qr-reader')
-    await qrScanner.start(
-      { facingMode: 'environment' },
-      {
-        fps: 10,
-        qrbox(viewfinderWidth, viewfinderHeight) {
-          const size = Math.min(viewfinderWidth, viewfinderHeight) * 0.72
-          return { width: size, height: size }
-        },
-        aspectRatio: 1
-      },
-      async (decodedText) => {
-        const parsed = parseBusQrPayload(decodedText)
-        if (!parsed || (!parsed.busNumber && !parsed.busId)) {
-          qrError.value = 'Unrecognized QR code. Please scan a valid bus QR sticker.'
-          return
-        }
-
-        if (parsed.busNumber) {
-          busNumber.value = parsed.busNumber
-        }
-        scannedBusId.value = parsed.busId
-        scannedBadge.value = parsed.busNumber
-          ? `Bus QR scanned: ${parsed.busNumber}`
-          : `Bus ID scanned: ${parsed.busId}`
-        error.value = ''
-        qrError.value = ''
-
-        await stopScanner()
-        showScanner.value = false
-        await nextTick()
-        passwordInput.value?.focus()
-      },
-      () => {
-        // Ignore continuous frame-level "QR not found" callbacks
-      }
-    )
-    isScannerActive = true
-  } catch (err) {
-    console.error('Failed to start bus QR scanner:', err)
-    qrError.value = 'Unable to access camera. Please allow camera permission or enter the bus number manually.'
-    await stopScanner()
-    showScanner.value = false
-  }
-}
-
-async function toggleScanner() {
-  if (showScanner.value) {
-    await stopScanner()
-    showScanner.value = false
-    return
-  }
-  scannedBadge.value = ''
-  qrError.value = ''
-  showScanner.value = true
-  await startScanner()
 }
 
 const handleLogin = async () => {
   error.value = ''
+  const trimmedPhone = phone.value.trim()
+  if (!trimmedPhone || !password.value) {
+    error.value = 'Mobile number and password are required.'
+    return
+  }
+
   loading.value = true
 
   try {
-    const trimmedDriverName = driverName.value.trim()
-    const payload = {
-      busNumber: busNumber.value.trim(),
-      password: password.value
-    }
-    if (scannedBusId.value) {
-      payload.busId = scannedBusId.value
-    }
-    if (trimmedDriverName) {
-      payload.driverName = trimmedDriverName
-    }
-
-    const response = await fetch(`${BASE_API}/transport/bus_login.php`, {
+    const response = await fetch(`${BASE_API}/transport/driver_login.php`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify({
+        phone: trimmedPhone,
+        password: password.value
+      })
     })
 
     const res = await response.json()
 
-    if (res.success && res.bus) {
-      const sessionData = {
-        ...res.bus,
-        activeDriverName:
-          trimmedDriverName ||
-          res.bus.driverName ||
-          res.bus.driver_name ||
-          ''
-      }
-      localStorage.setItem('busRepLoggedIn', 'true')
-      localStorage.setItem('busRepSession', JSON.stringify(sessionData))
+    if (res.success && res.driver) {
+      localStorage.setItem('driverLoggedIn', 'true')
+      localStorage.setItem('driverSession', JSON.stringify(res.driver))
       if (res.token) {
-        localStorage.setItem('bus_token', res.token)
-      } else {
-        localStorage.removeItem('bus_token')
+        localStorage.setItem('driver_token', res.token)
       }
-      await stopScanner()
-      router.push('/bus-attendance')
+      // Clear any previous bus selection so the driver scans the bus QR for this shift
+      localStorage.removeItem('busRepLoggedIn')
+      localStorage.removeItem('busRepSession')
+      localStorage.removeItem('bus_token')
+
+      router.replace('/bus-qr-scanner')
     } else {
-      error.value = res.message || 'Invalid bus number or password.'
+      error.value = res.message || 'Invalid mobile number or password.'
     }
   } catch (err) {
-    console.error('Bus login error:', err)
+    console.error('Driver login error:', err)
     error.value = 'Server error. Please try again.'
   } finally {
     loading.value = false
@@ -324,22 +143,10 @@ const handleLogin = async () => {
 }
 
 onMounted(() => {
-  const qBusNum = String(route.query.bus_number || route.query.busNumber || '').trim()
-  const qBusId = route.query.bus_id || route.query.busId || null
-  if (qBusNum) {
-    busNumber.value = qBusNum
-    scannedBadge.value = `Bus loaded from QR: ${qBusNum}`
+  // Stay logged in until the driver explicitly taps Logout
+  if (hasStoredDriverSession()) {
+    router.replace('/bus-qr-scanner')
   }
-  if (qBusId) {
-    scannedBusId.value = qBusId
-    if (!qBusNum) {
-      scannedBadge.value = `Bus ID loaded from QR: ${qBusId}`
-    }
-  }
-})
-
-onBeforeUnmount(() => {
-  stopScanner()
 })
 </script>
 
@@ -522,90 +329,5 @@ onBeforeUnmount(() => {
 
 .switch-login-link:hover {
   text-decoration: underline;
-}
-
-.qr-section {
-  margin-bottom: 1.25rem;
-}
-
-.qr-toggle-btn {
-  width: 100%;
-  padding: 0.78rem 1rem;
-  border-radius: 14px;
-  border: 1.5px dashed #2563eb;
-  background: #eff6ff;
-  color: #1d4ed8;
-  font-size: 0.88rem;
-  font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  transition: all 0.2s ease;
-}
-
-.qr-toggle-btn:hover {
-  background: #dbeafe;
-}
-
-.qr-toggle-btn.active {
-  border-style: solid;
-  border-color: #dc2626;
-  background: #fef2f2;
-  color: #b91c1c;
-}
-
-.qr-reader-wrap {
-  margin-top: 0.75rem;
-  padding: 0.75rem;
-  border-radius: 16px;
-  border: 1px solid #cbd5e1;
-  background: #f8fafc;
-}
-
-.qr-reader-box {
-  width: 100%;
-  border-radius: 12px;
-  overflow: hidden;
-  background: #0f172a;
-}
-
-.qr-hint {
-  margin: 0.55rem 0 0;
-  font-size: 0.76rem;
-  color: #64748b;
-  text-align: center;
-}
-
-.qr-error {
-  margin-top: 0.6rem;
-  padding: 0.6rem 0.85rem;
-  border-radius: 10px;
-  background: #fee2e2;
-  color: #b91c1c;
-  font-size: 0.8rem;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.qr-success-pill {
-  margin-top: 0.6rem;
-  padding: 0.55rem 0.85rem;
-  border-radius: 10px;
-  background: #dcfce7;
-  color: #15803d;
-  font-size: 0.82rem;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.optional-tag {
-  font-weight: 400;
-  color: #64748b;
-  font-size: 0.75rem;
 }
 </style>

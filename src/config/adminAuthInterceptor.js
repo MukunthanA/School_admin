@@ -26,23 +26,41 @@ function getAdminHeaders() {
 
 function isBusAuthContext(router, requestUrl) {
   const url = String(requestUrl || "");
-  if (url.includes("/transport/bus_login.php")) {
+  if (
+    url.includes("/transport/bus_login.php") ||
+    url.includes("/transport/driver_login.php") ||
+    url.includes("/transport/driver_logout.php") ||
+    url.includes("/transport/resolve_bus_qr.php")
+  ) {
     return true;
   }
   const currentPath = router?.currentRoute?.value?.path || "";
-  return currentPath === "/bus-login" || currentPath === "/bus-attendance";
+  return (
+    currentPath === "/bus-login" ||
+    currentPath === "/bus-qr-scanner" ||
+    currentPath === "/bus-attendance"
+  );
 }
 
 function shouldAttachAdminHeaders(router, requestUrl) {
   if (!isBaseApiUrl(requestUrl)) return false;
-  if (String(requestUrl || "").includes("/transport/bus_login.php")) {
+  const url = String(requestUrl || "");
+  if (
+    url.includes("/transport/bus_login.php") ||
+    url.includes("/transport/driver_login.php") ||
+    url.includes("/transport/driver_logout.php") ||
+    url.includes("/transport/resolve_bus_qr.php")
+  ) {
     return false;
   }
   const currentPath = router?.currentRoute?.value?.path || "";
-  if (currentPath === "/bus-login") {
+  if (currentPath === "/bus-login" || currentPath === "/bus-qr-scanner") {
     return false;
   }
-  if (currentPath === "/bus-attendance" && localStorage.getItem("bus_token")) {
+  if (
+    currentPath === "/bus-attendance" &&
+    (localStorage.getItem("driver_token") || localStorage.getItem("bus_token"))
+  ) {
     return false;
   }
   return true;

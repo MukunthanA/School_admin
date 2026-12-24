@@ -48,6 +48,7 @@ import StudentdetailPage from '../views/admin/StudentdetailPage.vue'
 import InventoryBilling from '../views/admin/InventoryBilling.vue'
 import InventoryMobileScanner from '../views/admin/InventoryMobileScanner.vue'
 import BusRepresentativeLogin from '../views/admin/BusRepresentativeLogin.vue'
+import DriverQrScanner from '../views/admin/DriverQrScanner.vue'
 import BusRepresentativeAttendance from '../views/admin/BusRepresentativeAttendance.vue'
 import StudentBusTracking from '../views/admin/StudentBusTracking.vue'
 import ParentAdmissionForm from '../views/admin/ParentAdmissionForm.vue'
@@ -66,6 +67,15 @@ const routes = [
     path: '/bus-login',
     name: 'BusRepresentativeLogin',
     component: BusRepresentativeLogin
+  },
+
+  {
+    path: '/bus-qr-scanner',
+    name: 'DriverQrScanner',
+    component: DriverQrScanner,
+    meta: {
+      requiresDriverAuth: true
+    }
   },
 
   {
@@ -512,6 +522,16 @@ router.beforeEach((to, from, next) => {
   const isLoggedIn =
     localStorage.getItem("adminLoggedIn") === "true" &&
     Boolean(localStorage.getItem("admin_token"))
+  let hasValidDriverSession = false
+  if (localStorage.getItem("driverLoggedIn") === "true") {
+    try {
+      const driverSession = JSON.parse(localStorage.getItem("driverSession") || "null")
+      hasValidDriverSession = Boolean(driverSession && driverSession.id)
+    } catch {
+      hasValidDriverSession = false
+    }
+  }
+
   let hasValidBusSession = false
   if (localStorage.getItem("busRepLoggedIn") === "true") {
     try {
@@ -530,6 +550,24 @@ router.beforeEach((to, from, next) => {
     next("/login")
 
   } else if (
+    to.path === "/bus-login" &&
+    hasValidDriverSession
+  ) {
+
+    // Stay logged in until the driver clicks Logout on the QR scanner or attendance page
+    next(hasValidBusSession ? "/bus-attendance" : "/bus-qr-scanner")
+
+  } else if (
+    to.meta.requiresDriverAuth &&
+    !hasValidDriverSession
+  ) {
+
+    localStorage.removeItem("driverLoggedIn")
+    localStorage.removeItem("driverSession")
+    localStorage.removeItem("driver_token")
+    next("/bus-login")
+
+  } else if (
     to.meta.requiresBusAuth &&
     !hasValidBusSession
   ) {
@@ -537,7 +575,7 @@ router.beforeEach((to, from, next) => {
     localStorage.removeItem("busRepLoggedIn")
     localStorage.removeItem("busRepSession")
     localStorage.removeItem("bus_token")
-    next("/bus-login")
+    next(hasValidDriverSession ? "/bus-qr-scanner" : "/bus-login")
 
   } else {
 

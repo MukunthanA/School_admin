@@ -15,9 +15,14 @@
         </div>
       </div>
 
-      <button type="button" class="logout-btn" @click="logout">
-        <i class="fas fa-sign-out-alt"></i> Logout
-      </button>
+      <div class="header-actions">
+        <button type="button" class="scan-btn" @click="goToQrScanner">
+          <i class="fas fa-qrcode"></i> Scan Bus QR
+        </button>
+        <button type="button" class="logout-btn" @click="logout">
+          <i class="fas fa-sign-out-alt"></i> Logout
+        </button>
+      </div>
     </header>
 
     <!-- Live Trip GPS Tracking Card -->
@@ -383,7 +388,7 @@ const absentCount = computed(() => students.value.filter(s => s.status === 'A').
 const unmarkedCount = computed(() => students.value.filter(s => s.status !== 'P' && s.status !== 'A').length)
 
 const getBusAuthHeaders = (extraHeaders = {}) => {
-  const token = localStorage.getItem('bus_token')
+  const token = localStorage.getItem('driver_token') || localStorage.getItem('bus_token')
   const headers = { ...extraHeaders }
   if (token) {
     headers.Authorization = `Bearer ${token}`
@@ -391,11 +396,33 @@ const getBusAuthHeaders = (extraHeaders = {}) => {
   return headers
 }
 
+const hasActiveDriverSession = () => {
+  if (localStorage.getItem('driverLoggedIn') !== 'true') {
+    return false
+  }
+  try {
+    const parsed = JSON.parse(localStorage.getItem('driverSession') || 'null')
+    return Boolean(parsed && parsed.id)
+  } catch {
+    return false
+  }
+}
+
 const handleUnauthorized = () => {
+  // Keep driver logged in until they explicitly click Logout — return to QR scanner instead
+  if (hasActiveDriverSession()) {
+    router.replace('/bus-qr-scanner')
+    return
+  }
   localStorage.removeItem('busRepLoggedIn')
   localStorage.removeItem('busRepSession')
   localStorage.removeItem('bus_token')
-  router.push('/bus-login')
+  router.replace('/bus-login')
+}
+
+const goToQrScanner = async () => {
+  await stopTripTracking(false)
+  router.push('/bus-qr-scanner')
 }
 
 const loadDailyAttendance = async () => {
@@ -683,7 +710,23 @@ const saveAttendance = async () => {
 
 const logout = async () => {
   await stopTripTracking(true)
-  handleUnauthorized()
+  try {
+    const token = localStorage.getItem('driver_token') || ''
+    if (token) {
+      await fetch(`${BASE_API}/transport/driver_logout.php`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` }
+      }).catch(() => {})
+    }
+  } finally {
+    localStorage.removeItem('driverLoggedIn')
+    localStorage.removeItem('driverSession')
+    localStorage.removeItem('driver_token')
+    localStorage.removeItem('busRepLoggedIn')
+    localStorage.removeItem('busRepSession')
+    localStorage.removeItem('bus_token')
+    router.replace('/bus-login')
+  }
 }
 
 onMounted(() => {
@@ -764,6 +807,31 @@ onBeforeUnmount(() => {
   font-size: 0.82rem;
   color: #64748b;
   margin: 2px 0 0;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.scan-btn {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  padding: 9px 14px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.82rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.scan-btn:hover {
+  background: #dbeafe;
 }
 
 .logout-btn {
