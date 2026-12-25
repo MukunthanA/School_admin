@@ -56,7 +56,7 @@
     </div>
 
     <!-- Add/Edit Driver Modal -->
-    <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
+    <div v-if="showModal" class="modal-overlay">
       <div class="modal-content">
         <div class="modal-header"><h2>{{ isEditing ? 'Edit Driver' : 'Add Driver' }}</h2><button class="modal-close" @click="closeModal">&times;</button></div>
         <div class="modal-body">

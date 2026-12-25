@@ -480,7 +480,6 @@
 <div
   v-if="showTypeFormModal"
   class="modal-overlay"
-  @click.self="showTypeFormModal = false"
 >
   <div class="modal-content">
 

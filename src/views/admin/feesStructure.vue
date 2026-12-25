@@ -211,7 +211,6 @@
      <div
   v-if="showStudentDetails"
   class="modal-overlay"
-  @click.self="closeStudentDetails"
 >
   <div class="student-details-modal">
 
@@ -975,7 +974,7 @@
       </div>
 
       <!-- Bulk Payment Modal -->
-      <div v-if="showBulkModal" class="modal-overlay" @click.self="closeBulkModal">
+      <div v-if="showBulkModal" class="modal-overlay">
         <div class="modal-content">
           <div class="modal-header">
             <h2>Bulk Payment – Select Term</h2>

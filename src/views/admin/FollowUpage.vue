@@ -246,7 +246,7 @@
     </div>
 
     <!-- Add/Edit Follow-up Modal -->
-    <div v-if="showFollowUpModal" class="modal-overlay" @click.self="closeFollowUpModal">
+    <div v-if="showFollowUpModal" class="modal-overlay">
       <div class="modal-content wide-modal">
         <div class="modal-header">
           <h2><i class="fas fa-phone-alt"></i> {{ editMode ? 'Edit' : 'New' }} Follow-up</h2>
@@ -443,7 +443,7 @@
     </div>
 
     <!-- Follow-up Details Modal -->
-    <div v-if="showDetailsModal" class="modal-overlay" @click.self="closeDetailsModal">
+    <div v-if="showDetailsModal" class="modal-overlay">
       <div class="modal-content wide-modal">
         <div class="modal-header">
           <h2><i class="fas fa-info-circle"></i> Follow-up Details</h2>

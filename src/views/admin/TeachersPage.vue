@@ -648,7 +648,7 @@
     </div>
 
     <!-- EDIT STAFF MODAL (unchanged) -->
-    <div v-if="showEditModal" class="modal-overlay" @click.self="closeEditModal">
+    <div v-if="showEditModal" class="modal-overlay">
       <div class="modal-content glass-modal wide-modal salary-modal">
         <div class="modal-header"><h2>Edit Staff</h2><button class="modal-close" @click="closeEditModal">&times;</button></div>
         <div class="modal-body">
@@ -734,7 +734,7 @@
     </div>
 
     <!-- Edit Salary Field Modal -->
-    <div v-if="showEditSalaryFieldModal" class="modal-overlay" @click.self="closeEditSalaryFieldModal">
+    <div v-if="showEditSalaryFieldModal" class="modal-overlay">
       <div class="modal-content glass-modal small-modal">
         <div class="modal-header"><h2>Edit {{ editSalaryFieldLabel }}</h2><button class="modal-close" @click="closeEditSalaryFieldModal">&times;</button></div>
         <div class="modal-body"><div class="form-group"><label>Amount (₹)</label><input type="number" v-model.number="editSalaryFieldValue" step="500" /></div></div>
@@ -743,7 +743,7 @@
     </div>
 
     <!-- Edit Salary Record Modal -->
-    <div v-if="showEditSalaryModal" class="modal-overlay" @click.self="closeEditSalaryModal">
+    <div v-if="showEditSalaryModal" class="modal-overlay">
       <div class="modal-content glass-modal small-modal">
         <div class="modal-header"><h2>Edit Salary Record</h2><button class="modal-close" @click="closeEditSalaryModal">&times;</button></div>
         <div class="modal-body">
@@ -768,12 +768,12 @@
     </div>
 
     <!-- Add Subject Modal -->
-    <div v-if="showSubjectModal" class="modal-overlay" @click.self="closeSubjectModal">
+    <div v-if="showSubjectModal" class="modal-overlay">
       <div class="modal-content small-modal"><div class="modal-header"><h2>Add Subject</h2><button class="modal-close" @click="closeSubjectModal">&times;</button></div><div class="modal-body"><input v-model="newSubject" placeholder="Subject name" class="sub-dep"/></div><div class="modal-footer"><button @click="closeSubjectModal" class="btn-cancel">Cancel</button><button @click="addSubject" class="btn-primary">Add</button></div></div>
     </div>
 
     <!-- Add Department Modal -->
-    <div v-if="showDeptModal" class="modal-overlay" @click.self="closeDeptModal">
+    <div v-if="showDeptModal" class="modal-overlay">
       <div class="modal-content small-modal"><div class="modal-header"><h2>Add Department</h2><button class="modal-close" @click="closeDeptModal">&times;</button></div><div class="modal-body"><input v-model="newDepartment" placeholder="Dept name" class="sub-dep"/></div><div class="modal-footer"><button @click="closeDeptModal" class="btn-cancel">Cancel</button><button @click="addDepartment" class="btn-primary">Add</button></div></div>
     </div>
   </div>

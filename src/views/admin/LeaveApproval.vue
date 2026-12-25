@@ -132,9 +132,12 @@
     </div>
 
     <!-- Reject Modal -->
-    <div v-if="showRejectModal" class="modal-overlay" @click.self="closeRejectModal">
+    <div v-if="showRejectModal" class="modal-overlay">
       <div class="modal-container">
-        <h3>Reject Leave Request</h3>
+        <div class="modal-header-row">
+          <h3>Reject Leave Request</h3>
+          <button type="button" class="modal-close" @click="closeRejectModal" aria-label="Close">&times;</button>
+        </div>
         <p class="modal-subtitle">
           {{ rejectTarget?.teacher_name }} — {{ rejectTarget?.leave_type }}
           ({{ formatDate(rejectTarget?.from_date) }} to {{ formatDate(rejectTarget?.to_date) }})
@@ -606,6 +609,18 @@ onMounted(() => {
   padding: 24px;
   width: 100%;
   max-width: 440px;
+}
+
+.modal-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.modal-header-row h3 {
+  margin-bottom: 0;
 }
 
 .modal-container h3 {

@@ -283,7 +283,7 @@
     </div>
 
     <!-- Add/Edit Bus Modal -->
-    <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
+    <div v-if="showModal" class="modal-overlay">
       <div class="modal-content">
         <div class="modal-header">
           <h2>{{ isEditing ? 'Edit Bus' : 'Add Bus' }}</h2>
@@ -407,7 +407,6 @@
   <div
   v-if="showAttendanceModal"
   class="modal-overlay"
-  @click.self="showAttendanceModal = false"
 >
   <div
     class="attendance-modal"

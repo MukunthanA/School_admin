@@ -150,7 +150,7 @@
     </div>
 
     <!-- ==================== ADD/EDIT EXAM MODAL ==================== -->
-    <div v-if="showExamModal" class="modal-overlay" @click.self="closeModals">
+    <div v-if="showExamModal" class="modal-overlay">
       <div class="modal-container exam-schedule-modal" style="max-width:1300px;">
 
         <div class="modal-header">

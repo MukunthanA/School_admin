@@ -154,7 +154,7 @@
     </div>
 
     <!-- Add/Edit Modal -->
-    <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
+    <div v-if="showModal" class="modal-overlay">
       <div class="modal-content wide-modal">
         <div class="modal-header">
           <h2>{{ isEditing ? 'Edit' : 'New' }} Announcement</h2>

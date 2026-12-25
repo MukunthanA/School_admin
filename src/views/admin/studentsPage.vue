@@ -623,7 +623,6 @@ style="cursor: pointer;">
 <div
   v-if="showCredentialsModal"
   class="modal-overlay"
-  @click.self="closeCredentialsModal"
 >
   <div class="modal-content credentials-modal">
     <div class="modal-header">
@@ -716,7 +715,6 @@ style="cursor: pointer;">
 <div
   v-if="showImportModal"
   class="modal-overlay"
-  @click.self="closeImportModal"
 >
   <div class="modal-content import-modal">
 
@@ -1048,7 +1046,7 @@ style="cursor: pointer;">
   </div>
 </div>
     <!-- ==================== EDIT STUDENT MODAL ==================== -->
-    <div v-if="showEditModal" class="modal-overlay" @click.self="closeEditModal">
+    <div v-if="showEditModal" class="modal-overlay">
       <div class="modal-content wide-modal">
         <div class="modal-header">
           <h2><i class="fas fa-edit"></i> Edit Student</h2>
@@ -1268,7 +1266,7 @@ style="cursor: pointer;">
 
 
     <!-- Add/Edit Grade Modal -->
-    <div v-if="showGradeModal" class="modal-overlay" @click.self="closeGradeModal">
+    <div v-if="showGradeModal" class="modal-overlay">
       <div class="modal-content small-modal"><div class="modal-header"><h2>{{ gradeModalTitle }}</h2><button class="modal-close" @click="closeGradeModal">&times;</button></div><div class="modal-body"><div class="form-group">
   <label>Grade Number</label>
   <input
@@ -1301,7 +1299,7 @@ style="cursor: pointer;">
     </div>
 
     <!-- Add/Edit Section Modal -->
-    <div v-if="showSectionModal" class="modal-overlay" @click.self="closeSectionModal">
+    <div v-if="showSectionModal" class="modal-overlay">
       <div class="modal-content small-modal"><div class="modal-header"><h2>{{ sectionModalTitle }}</h2><button class="modal-close" @click="closeSectionModal">&times;</button></div><div class="modal-body"><div class="form-group"><label>Section Name</label><input v-model="sectionForm.value" maxlength="2" /></div></div><div class="modal-footer"><button @click="closeSectionModal" class="btn-cancel">Cancel</button><button @click="saveSection" class="btn-primary">Save</button></div></div>
     </div>
 

@@ -683,7 +683,6 @@
 <div
   v-if="showAcademicYearModal"
   class="academic-modal-overlay"
-  @click.self="closeAcademicYearModal"
 >
   <div class="academic-modal">
 
@@ -807,7 +806,6 @@
 <div
   v-if="showLocationPicker"
   class="school-location-modal"
-  @click.self="showLocationPicker = false"
 >
   <div class="school-location-modal-content">
 

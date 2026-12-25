@@ -394,7 +394,6 @@
 <div
   v-if="showPublishModal"
   class="modal-overlay"
-  @click.self="showPublishModal = false"
 >
   <div class="modal-content">
 
@@ -454,7 +453,7 @@
 </div>
 
     <!-- Settings Modal -->
-    <div v-if="showSettings" class="modal-overlay" @click.self="showSettings = false">
+    <div v-if="showSettings" class="modal-overlay">
       <div class="modal-content settings-modal">
         <div class="modal-header">
           <h2><i class="fas fa-cogs"></i> Exam Settings</h2>

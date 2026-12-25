@@ -469,7 +469,7 @@
     </div>
 
     <!-- Add Expense Modal -->
-    <div v-if="showExpenseModal" class="modal-overlay" @click.self="showExpenseModal = false">
+    <div v-if="showExpenseModal" class="modal-overlay">
       <div class="modal-content">
         <div class="modal-header">
           <h2><i class="fas fa-receipt"></i> Add Expense</h2>

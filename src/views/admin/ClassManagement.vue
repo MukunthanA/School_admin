@@ -862,7 +862,7 @@
     </div>
 
     <!-- ==================== ADD/EDIT GRADE MODAL (with Section Selection) ==================== -->
-    <div v-if="showGradeModal" class="modal-overlay" @click.self="closeGradeModal">
+    <div v-if="showGradeModal" class="modal-overlay">
       <div class="modal-content small-modal">
         <div class="modal-header">
           <h2>{{ gradeModalTitle }}</h2>
@@ -914,7 +914,7 @@
     </div>
 
     <!-- ==================== ADD/EDIT SECTION MODAL ==================== -->
-    <div v-if="showSectionModal" class="modal-overlay" @click.self="closeSectionModal">
+    <div v-if="showSectionModal" class="modal-overlay">
       <div class="modal-content small-modal">
         <div class="modal-header">
           <h2>{{ sectionModalTitle }}</h2>
@@ -941,7 +941,6 @@
   <div
   v-if="showHomeworkModal"
   class="modal-overlay"
-  @click.self="closeHomeworkModal"
 >
   <div class="modal-content">
 
@@ -1013,7 +1012,6 @@
 <div
   v-if="showSubjectModal"
   class="modal-overlay"
-  @click.self="showSubjectModal=false"
 >
   <div class="modal-content">
 
@@ -1122,7 +1120,6 @@
 <div
   v-if="showClassTestModal"
   class="modal-overlay"
-  @click.self="closeClassTestModal"
 >
 
   <div class="modal-content">

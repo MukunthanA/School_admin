@@ -313,9 +313,12 @@
     </div>
 
     <!-- Edit Teacher Modal -->
-    <div v-if="showTeacherModal" class="modal-overlay" @click.self="closeModals">
+    <div v-if="showTeacherModal" class="modal-overlay">
       <div class="modal-container">
-        <h3>Edit Teacher</h3>
+        <div class="modal-header-row">
+          <h3>Edit Teacher</h3>
+          <button type="button" class="modal-close" @click="closeModals" aria-label="Close">&times;</button>
+        </div>
         <div class="modal-form">
           <div class="modal-field">
             <label>Name</label>
@@ -354,9 +357,12 @@
     </div>
 
     <!-- Copy Modal -->
-    <div v-if="showCopyModal" class="modal-overlay" @click.self="closeModals">
+    <div v-if="showCopyModal" class="modal-overlay">
       <div class="modal-container">
-        <h3>Copy from Teacher</h3>
+        <div class="modal-header-row">
+          <h3>Copy from Teacher</h3>
+          <button type="button" class="modal-close" @click="closeModals" aria-label="Close">&times;</button>
+        </div>
         <div class="modal-form">
           <div class="modal-field">
             <label>Source</label>
@@ -376,9 +382,12 @@
     </div>
 
     <!-- Edit Slot Modal -->
-    <div v-if="showSlotModal" class="modal-overlay" @click.self="closeModals">
+    <div v-if="showSlotModal" class="modal-overlay">
       <div class="modal-container">
-        <h3>Edit Slot - {{ editSlotData.day }} (Period {{ editSlotData.period }})</h3>
+        <div class="modal-header-row">
+          <h3>Edit Slot - {{ editSlotData.day }} (Period {{ editSlotData.period }})</h3>
+          <button type="button" class="modal-close" @click="closeModals" aria-label="Close">&times;</button>
+        </div>
         <div class="modal-form">
           <div class="modal-field">
             <label>Class Name</label>
@@ -408,9 +417,12 @@
     </div>
 
     <!-- Edit Period Modal -->
-    <div v-if="showPeriodModal" class="modal-overlay" @click.self="closeModals">
+    <div v-if="showPeriodModal" class="modal-overlay">
       <div class="modal-container">
-        <h3>Edit Period</h3>
+        <div class="modal-header-row">
+          <h3>Edit Period</h3>
+          <button type="button" class="modal-close" @click="closeModals" aria-label="Close">&times;</button>
+        </div>
         <div class="modal-form">
           <div class="modal-field">
             <label>Period Time</label>
@@ -425,9 +437,12 @@
     </div>
 
     <!-- Edit Day Modal -->
-    <div v-if="showDayModal" class="modal-overlay" @click.self="closeModals">
+    <div v-if="showDayModal" class="modal-overlay">
       <div class="modal-container">
-        <h3>Rename Day</h3>
+        <div class="modal-header-row">
+          <h3>Rename Day</h3>
+          <button type="button" class="modal-close" @click="closeModals" aria-label="Close">&times;</button>
+        </div>
         <div class="modal-form">
           <div class="modal-field">
             <label>Day Name</label>
@@ -442,9 +457,12 @@
     </div>
 
     <!-- Exam Modal -->
-    <div v-if="showExamModal" class="modal-overlay" @click.self="closeModals">
+    <div v-if="showExamModal" class="modal-overlay">
       <div class="modal-container">
-        <h3>{{ examModalTitle }} Exam Duty</h3>
+        <div class="modal-header-row">
+          <h3>{{ examModalTitle }} Exam Duty</h3>
+          <button type="button" class="modal-close" @click="closeModals" aria-label="Close">&times;</button>
+        </div>
         <div class="modal-form">
           <div class="modal-field">
             <label>Exam Name</label>
@@ -1321,6 +1339,20 @@ onMounted(async () => {
   overflow-y: auto;
   border: 1px solid #e2e8f0;
   box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
+}
+.modal-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f1f5f9;
+}
+.modal-header-row h3 {
+  margin: 0;
+  padding-bottom: 0;
+  border-bottom: none;
 }
 .modal-container h3 {
   font-size: 1.05rem;

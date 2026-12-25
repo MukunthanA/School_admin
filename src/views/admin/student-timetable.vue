@@ -380,10 +380,12 @@
 <div
   v-if="showCopyModal"
   class="modal-overlay"
-  @click.self="closeModals"
 >
   <div class="modal-container">
-    <h3>Copy Timetable</h3>
+    <div class="modal-header-row">
+      <h3>Copy Timetable</h3>
+      <button type="button" class="modal-close" @click="closeModals" aria-label="Close">&times;</button>
+    </div>
 
     <div class="modal-form">
       <label>Source Grade</label>
@@ -443,10 +445,12 @@
 <div
   v-if="showDayBulkModal"
   class="modal-overlay"
-  @click.self="closeModals"
 >
   <div class="modal-container">
-    <h3>Bulk Edit Day</h3>
+    <div class="modal-header-row">
+      <h3>Bulk Edit Day</h3>
+      <button type="button" class="modal-close" @click="closeModals" aria-label="Close">&times;</button>
+    </div>
 
     <div class="modal-form">
       <label>Day</label>
@@ -530,11 +534,13 @@
     <div
   v-if="showSubjectModal"
   class="modal-overlay"
-  @click.self="closeModals"
 >
   <div class="modal-container">
 
-    <h3>Edit Subject</h3>
+    <div class="modal-header-row">
+      <h3>Edit Subject</h3>
+      <button type="button" class="modal-close" @click="closeModals" aria-label="Close">&times;</button>
+    </div>
 
     <label>Subject</label>
 
@@ -585,9 +591,12 @@
   </div>
 </div>
 
-    <div v-if="showPeriodModal" class="modal-overlay" @click.self="closeModals">
+    <div v-if="showPeriodModal" class="modal-overlay">
       <div class="modal-container">
-        <h3>Edit Period</h3>
+        <div class="modal-header-row">
+          <h3>Edit Period</h3>
+          <button type="button" class="modal-close" @click="closeModals" aria-label="Close">&times;</button>
+        </div>
         <div class="modal-form">
           <label>Period Time</label>
           <input v-model="editPeriodForm.time" placeholder="e.g., 8:00 - 9:00" />
@@ -599,9 +608,12 @@
       </div>
     </div>
 
-    <div v-if="showDayModal" class="modal-overlay" @click.self="closeModals">
+    <div v-if="showDayModal" class="modal-overlay">
       <div class="modal-container">
-        <h3>Rename Day</h3>
+        <div class="modal-header-row">
+          <h3>Rename Day</h3>
+          <button type="button" class="modal-close" @click="closeModals" aria-label="Close">&times;</button>
+        </div>
         <div class="modal-form">
           <label>Day Name</label>
           <input v-model="editDayForm.newName" placeholder="Day name" />
@@ -616,14 +628,16 @@
     <div
   v-if="showExamModal"
   class="modal-overlay"
-  @click.self="closeModals"
 >
   <div
     class="modal-container exam-schedule-modal"
     style="max-width:1300px;"
   >
 
-    <h3>{{ examModalTitle }} Exam Schedule</h3>
+    <div class="modal-header-row">
+      <h3>{{ examModalTitle }} Exam Schedule</h3>
+      <button type="button" class="modal-close" @click="closeModals" aria-label="Close">&times;</button>
+    </div>
 
     <!-- STEP 1 -->
 
@@ -969,11 +983,13 @@
 <div
   v-if="showAddDayModal"
   class="modal-overlay"
-  @click.self="closeModals"
 >
   <div class="modal-container">
 
-    <h3>Add Day</h3>
+    <div class="modal-header-row">
+      <h3>Add Day</h3>
+      <button type="button" class="modal-close" @click="closeModals" aria-label="Close">&times;</button>
+    </div>
 
     <label>Day Name</label>
 
@@ -1008,11 +1024,13 @@
 <div
   v-if="showAddPeriodModal"
   class="modal-overlay"
-  @click.self="closeModals"
 >
   <div class="modal-container">
 
-    <h3>Add Time</h3>
+    <div class="modal-header-row">
+      <h3>Add Time</h3>
+      <button type="button" class="modal-close" @click="closeModals" aria-label="Close">&times;</button>
+    </div>
 
     <label>Period Time</label>
 
@@ -3212,6 +3230,20 @@ const printAllTimetables = () => {
 }
 .modal-container.exam-schedule-modal {
   max-width: 1200px;
+}
+.modal-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f1f5f9;
+}
+.modal-header-row h3 {
+  margin: 0;
+  padding-bottom: 0;
+  border-bottom: none;
 }
 .modal-container h3 {
   font-size: 1.05rem;

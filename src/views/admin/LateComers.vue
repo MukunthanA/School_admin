@@ -180,7 +180,7 @@
 
     <!-- Add/Edit Modal -->
     <!-- Add/Edit Modal -->
-<div v-if="showModal" class="modal-overlay" @click.self="closeModal">
+<div v-if="showModal" class="modal-overlay">
   <div class="modal-content">
     <div class="modal-header">
       <h2><i class="fas fa-clock"></i> {{ isEditing ? 'Edit' : 'Add' }} Late Comer Record</h2>

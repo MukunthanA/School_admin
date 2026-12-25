@@ -234,7 +234,7 @@
     </div>
 
     <!-- Add Role Modal -->
-    <div v-if="showRoleModal" class="modal-overlay" @click.self="showRoleModal = false">
+    <div v-if="showRoleModal" class="modal-overlay">
       <div class="modal-content">
 
         <div class="modal-header">
@@ -276,7 +276,7 @@
     </div>
 
     <!-- Add/Edit User Modal -->
-    <div v-if="showUserModal" class="modal-overlay" @click.self="closeUserModal">
+    <div v-if="showUserModal" class="modal-overlay">
       <div class="modal-content user-modal">
 
         <div class="modal-header">
@@ -345,7 +345,7 @@
     </div>
 
     <!-- Reset Password Modal -->
-    <div v-if="showResetPasswordModal" class="modal-overlay" @click.self="showResetPasswordModal = false">
+    <div v-if="showResetPasswordModal" class="modal-overlay">
       <div class="modal-content">
 
         <div class="modal-header">

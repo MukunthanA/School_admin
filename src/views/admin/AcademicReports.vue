@@ -407,7 +407,7 @@
     </div>
 
     <!-- ADD / EDIT STUDENT MODAL -->
-    <div v-if="showStudentModal" class="modal-overlay" @click.self="closeStudentModal">
+    <div v-if="showStudentModal" class="modal-overlay">
       <div class="modal-container">
         <div class="modal-header">
           <h2>{{ isEditing ? 'Edit Student' : 'Add Student' }}</h2>

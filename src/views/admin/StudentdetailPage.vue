@@ -1424,7 +1424,7 @@
     </div>
 
     <!-- ==================== EDIT STUDENT MODAL ==================== -->
-    <div v-if="showEditModal" class="modal-overlay" @click.self="closeEditModal">
+    <div v-if="showEditModal" class="modal-overlay">
       <div class="modal-content wide-modal">
         <div class="modal-header">
           <h2><i class="fas fa-edit"></i> Edit Student</h2>
@@ -1672,7 +1672,6 @@
   <div
   v-if="showAchievementModal"
   class="modal-overlay"
-  @click.self="closeAchievementModal"
 >
   <div class="modal-content">
     <div class="modal-header">
@@ -1974,7 +1973,6 @@
 <div
   v-if="showTransferModal"
   class="modal-overlay"
-  @click.self="closeTransferModal"
 >
   <div
     class="modal-content transfer-details-modal"
